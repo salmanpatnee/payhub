@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { Link, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Link } from '@inertiajs/vue3';
 import { home } from '@/routes';
 import { CreditCard } from 'lucide-vue-next';
 
@@ -8,11 +7,6 @@ defineProps<{
     title?: string;
     description?: string;
 }>();
-
-const page = usePage();
-
-// Anything after "PayHub" in APP_NAME (for example "PayHub Staging") is shown after the logo.
-const envLabel = computed(() => String(page.props.name ?? '').replace(/^PayHub\s*/i, '').trim());
 </script>
 
 <template>
@@ -25,7 +19,6 @@ const envLabel = computed(() => String(page.props.name ?? '').replace(/^PayHub\s
                 <CreditCard class="auth-logo-icon" />
                 <span class="auth-logo-text">
                     <span class="auth-logo-pay">Pay</span><span class="auth-logo-hub">Hub</span>
-                    <span v-if="envLabel" class="auth-logo-env">{{ envLabel }}</span>
                 </span>
             </Link>
 
@@ -112,12 +105,6 @@ const envLabel = computed(() => String(page.props.name ?? '').replace(/^PayHub\s
 .auth-logo-hub {
     color: #94a3b8;
     font-weight: 300;
-}
-
-.auth-logo-env {
-    margin-left: 0.4rem;
-    color: #f26522;
-    font-weight: 500;
 }
 
 .auth-card {
