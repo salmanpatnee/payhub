@@ -1,0 +1,81 @@
+name: Deploy staging
+
+# Runs when you push to the staging branch, or by hand from the Actions tab.
+# For a first safe run, start it by hand and tick "dry_run": it only lists what
+# would be copied and changes nothing on the server.
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only list the files that would be copied (no upload, no commands)'
+        type: boolean
+        default: false
+
+# Never let two deploys run at the same time.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      # 1. Download the code onto the robot's computer.
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 2. Install PHP 8.3 and Composer on the robot.
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml, curl, zip, bcmath, intl
+          tools: composer
+          coverage: none
+
+      # 3. Build the vendor folder here, so the server needs no Composer.
+      #    public/build is already committed, so no Node build is needed.
+      - name: Install PHP packages (no dev)
+        run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+
+      # 4. Copy changed files to the server. No --delete, so nothing on the
+      #    server is ever removed. .env, storage and uploads are never touched.
+      - name: Upload files (rsync)
+        uses: burnett01/rsync-deployments@7.1.0
+        with:
+          switches: >-
+            -az
+            ${{ github.event.inputs.dry_run == 'true' && '--dry-run -v' || '' }}
+            --exclude=.git
+            --exclude=.github
+            --exclude=node_modules
+            --exclude=.env
+            --exclude=/storage
+            --exclude=/public/hot
+            --exclude=/tests
+            --exclude=/.planning
+          path: ./
+          remote_path: ${{ secrets.APP_PATH }}
+          remote_host: ${{ secrets.SSH_HOST }}
+          remote_port: ${{ secrets.SSH_PORT }}
+          remote_user: ${{ secrets.SSH_USER }}
+          remote_key: ${{ secrets.SSH_KEY }}
+
+      # 5. Log in and run the Laravel update commands (skipped on a dry run).
+      - name: Run Laravel commands on the server
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          port: ${{ secrets.SSH_PORT }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -e
+            cd "${{ secrets.APP_PATH }}"
+            PHP=/opt/alt/php83/usr/bin/php
+            $PHP artisan migrate --force
+            $PHP artisan optimize:clear
+            $PHP artisan optimize
