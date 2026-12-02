@@ -42,7 +42,7 @@ defineProps<{
     >
         <div class="grid gap-6">
             <div class="grid gap-2">
-                <Label for="username">Username</Label>
+                <Label for="username" class="uppercase">Username</Label>
                 <Input
                     id="username"
                     type="text"
@@ -58,7 +58,7 @@ defineProps<{
 
             <div class="grid gap-2">
                 <div class="flex items-center justify-between">
-                    <Label for="password">Password</Label>
+                    <Label for="password" class="uppercase">Password</Label>
                 </div>
                 <PasswordInput
                     id="password"
