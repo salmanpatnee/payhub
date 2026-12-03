@@ -1,8 +1,10 @@
 name: Deploy production
 
 # Runs when master is pushed, or by hand from the Actions tab.
-# The job uses the "production" Environment. Turn on "Required reviewers" for it in
-# GitHub (Settings, Environments, production), so the deploy waits until you approve.
+# One job runs per entry in "target" below. Each target is a GitHub Environment that holds that
+# server's secrets (SSH_HOST, SSH_PORT, SSH_USER, SSH_KEY, APP_PATH) and, optionally, a variable
+# PHP_BIN. Turn on "Required reviewers" on an Environment so its deploy waits for your approval.
+# To add a server: create its Environment, then add its name to "target".
 on:
   push:
     branches: [master]
@@ -13,16 +15,21 @@ on:
         type: boolean
         default: false
 
-# Never let two deploys run at the same time.
-concurrency:
-  group: deploy-production
-  cancel-in-progress: false
-
 jobs:
   deploy:
+    name: Deploy ${{ matrix.target }}
     runs-on: ubuntu-latest
+    strategy:
+      # One failing server must not stop the others.
+      fail-fast: false
+      matrix:
+        target: [production, prismconsultant]
+    # Never let two deploys to the same server run at the same time.
+    concurrency:
+      group: deploy-${{ matrix.target }}
+      cancel-in-progress: false
     # Secrets saved on this Environment win over repository secrets with the same name.
-    environment: production
+    environment: ${{ matrix.target }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -72,7 +79,8 @@ jobs:
           script: |
             set -e
             cd "${{ secrets.APP_PATH }}"
-            PHP=/opt/alt/php83/usr/bin/php
+            # Set the Environment variable PHP_BIN on servers whose PHP 8.3 is somewhere else (cPanel).
+            PHP="${{ vars.PHP_BIN || '/opt/alt/php83/usr/bin/php' }}"
             $PHP artisan migrate --force
             $PHP artisan optimize:clear
             $PHP artisan optimize
