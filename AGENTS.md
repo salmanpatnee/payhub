@@ -55,6 +55,7 @@ PayHub supports eleven parallel providers behind the `PaymentProvider` enum (`st
 - Branch from `staging` for each change: `feature/<name>`, `fix/<name>` or `chore/<name>`
 - Merge the branch into `staging`, then `staging` into `master`, only after tests pass. Production runs `master`
 - CI (`.github/workflows/`) runs only for `develop`, `main`, `master` and `workos`, not `staging`; run `php artisan test --parallel` and the lint checks yourself before merging into `staging`
+- Deploys run from GitHub Actions. Pushing `staging` runs `deploy-staging.yml`; pushing `master` runs `deploy-production.yml` for each GitHub Environment in its `target` list (`production`, with a required reviewer, and `prismconsultant`, with none, so a push to `master` reaches Prism straight away). Both copy files with rsync, so a server's `git log` does not show what is live: check a changed file instead. Add `[skip ci]` to a merge commit when no deploy is wanted.
 
 ## RBAC
 

@@ -71,6 +71,8 @@ export interface DashboardFilterValues {
     account: string | null;
     currency: string | null;
     received: boolean;
+    /** True when no dates were picked and the server applied the current month. */
+    range_defaulted?: boolean;
 }
 
 export interface DashboardFilterOptions {
@@ -93,4 +95,6 @@ export interface DashboardData {
     lockedPayments?: LockedPaymentRow[];
     filters: DashboardFilterValues;
     filterOptions: DashboardFilterOptions;
+    /** Current month so far: what the dashboard shows when no dates are picked. */
+    defaultRange: { from: string; to: string };
 }

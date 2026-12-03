@@ -20,6 +20,7 @@ import type { DashboardFilterOptions, DashboardFilterValues } from '@/types/dash
 const props = defineProps<{
     filters: DashboardFilterValues;
     options: DashboardFilterOptions;
+    defaultRange: { from: string; to: string };
 }>();
 
 const ALL = '__all';
@@ -40,8 +41,11 @@ function buildQuery(): Record<string, string> {
     if (state.provider !== ALL) query.provider = state.provider;
     if (state.account !== ALL) query.account = state.account;
     if (state.currency !== ALL) query.currency = state.currency;
-    if (state.from) query.from = state.from;
-    if (state.to) query.to = state.to;
+    // The current month is what the server shows with no dates, so leave it out of the URL.
+    const isDefaultRange =
+        state.from === props.defaultRange.from && state.to === props.defaultRange.to;
+    if (state.from && !isDefaultRange) query.from = state.from;
+    if (state.to && !isDefaultRange) query.to = state.to;
     if (state.received) query.received = '1';
     return query;
 }
@@ -95,8 +99,8 @@ function clearFilters(): void {
     state.provider = ALL;
     state.account = ALL;
     state.currency = ALL;
-    state.from = '';
-    state.to = '';
+    state.from = props.defaultRange.from;
+    state.to = props.defaultRange.to;
     state.received = false;
 }
 

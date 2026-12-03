@@ -70,7 +70,7 @@ const pendingSublines = computed(() => [`${props.kpis.pendingPipeline.count} lin
     <div class="space-y-6 p-4 md:p-6">
         <LockedPaymentsTable v-if="lockedPayments && lockedPayments.length > 0" :rows="lockedPayments" />
 
-        <DashboardFilters :filters="filters" :options="filterOptions" />
+        <DashboardFilters :filters="filters" :options="filterOptions" :default-range="defaultRange" />
 
         <!-- Tier 1 — the situation -->
         <div class="space-y-2">
