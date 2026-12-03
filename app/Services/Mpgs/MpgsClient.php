@@ -143,8 +143,35 @@ class MpgsClient
     {
         return [
             'status' => $response->status(),
-            'body' => $response->json() ?? [],
+            'body' => $this->decode($response),
         ];
+    }
+
+    /**
+     * The gateway sends "application/json;charset=ISO-8859-1", so a payer name
+     * with an accent (for example "Efrén") is one Latin-1 byte and not valid
+     * UTF-8. A plain json decode then returns nothing and the whole reply reads
+     * as empty, which left a charged payment unresolved. Retry as Latin-1.
+     *
+     * @return array<string, mixed>
+     */
+    private function decode(Response $response): array
+    {
+        $decoded = $response->json();
+
+        if (is_array($decoded)) {
+            return $decoded;
+        }
+
+        $body = $response->body();
+
+        if ($body === '' || json_last_error() === JSON_ERROR_NONE) {
+            return [];
+        }
+
+        $decoded = json_decode(mb_convert_encoding($body, 'UTF-8', 'ISO-8859-1'), true);
+
+        return is_array($decoded) ? $decoded : [];
     }
 
     private function request(): PendingRequest
