@@ -87,7 +87,12 @@ class ResolveMpgsChargeAttempt implements ShouldQueue
         $attempt = MpgsChargeAttempt::find($this->attemptId);
 
         if ($attempt && $attempt->status === 'pending') {
-            $attempt->update(['status' => 'abandoned', 'session_id' => null]);
+            // The reason marks it for a later second look (RecoverAbandonedMpgsAttempt).
+            $attempt->update([
+                'status' => 'abandoned',
+                'session_id' => null,
+                'decline_reason' => $attempt->decline_reason ?? RecoverAbandonedMpgsAttempt::ABANDONED_REASON,
+            ]);
             RecordMpgsAttemptOutcome::dispatch($attempt->id);
         }
 

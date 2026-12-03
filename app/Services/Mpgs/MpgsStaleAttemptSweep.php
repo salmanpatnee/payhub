@@ -3,6 +3,7 @@
 namespace App\Services\Mpgs;
 
 use App\Jobs\RecordMpgsAttemptOutcome;
+use App\Jobs\RecoverAbandonedMpgsAttempt;
 use App\Jobs\ResolveMpgsChargeAttempt;
 use App\Models\MpgsChargeAttempt;
 
@@ -24,6 +25,24 @@ class MpgsStaleAttemptSweep
     {
         $this->redispatchPending();
         $this->expirePrepared();
+        $this->recoverAbandoned();
+    }
+
+    /**
+     * Attempts the resolver gave up on get another read only look for 48 hours,
+     * in case the gateway had a charge it had not reported yet.
+     */
+    private function recoverAbandoned(): void
+    {
+        MpgsChargeAttempt::query()
+            ->where('status', 'abandoned')
+            ->where('decline_reason', RecoverAbandonedMpgsAttempt::ABANDONED_REASON)
+            ->where('created_at', '>', now()->subHours(48))
+            ->where(function ($query) {
+                $query->whereNull('last_checked_at')
+                    ->orWhere('last_checked_at', '<', now()->subMinutes(10));
+            })
+            ->each(fn (MpgsChargeAttempt $attempt) => RecoverAbandonedMpgsAttempt::dispatch($attempt->id));
     }
 
     private function redispatchPending(): void

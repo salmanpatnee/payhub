@@ -1,9 +1,13 @@
 <?php
 
+use App\Jobs\RecordMpgsAttemptOutcome;
+use App\Jobs\RecoverAbandonedMpgsAttempt;
 use App\Jobs\ResolveMpgsChargeAttempt;
 use App\Jobs\SendPaymentNotification;
 use App\Models\MpgsChargeAttempt;
 use App\Models\Payment;
+use App\Services\Mpgs\MpgsChargeResolver;
+use App\Services\Mpgs\MpgsOrderLookup;
 use App\Services\Mpgs\MpgsStaleAttemptSweep;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -220,4 +224,35 @@ it('schedules the sweep every 10 minutes without overlapping', function () {
     expect($event)->not->toBeNull();
     expect($event->expression)->toBe('*/10 * * * *');
     expect($event->withoutOverlapping)->toBeTrue();
+});
+
+// A sync queue runs the resolver once with no retries, so a charge the gateway had
+// not reported yet used to be written off. The sweep now takes a second look.
+it('marks a given up attempt for a second look and recovers a charge the gateway later reports', function () {
+    Queue::fake([SendPaymentNotification::class, RecordMpgsAttemptOutcome::class]);
+    [$payment, $attempt] = mpgsResolvable();
+
+    Http::fake(['*/order/*' => Http::response(mpgsOrderBody([mpgsApprovedTransaction()]), 200)]);
+    (new ResolveMpgsChargeAttempt($attempt->id))->failed(new RuntimeException('no match'));
+
+    expect($attempt->refresh()->status)->toBe('abandoned');
+    expect($attempt->decline_reason)->toBe(RecoverAbandonedMpgsAttempt::ABANDONED_REASON);
+    expect($payment->refresh()->status)->toBe('pending');
+
+    (new RecoverAbandonedMpgsAttempt($attempt->id))->handle(app(MpgsOrderLookup::class), app(MpgsChargeResolver::class));
+
+    expect($payment->refresh()->status)->toBe('completed');
+    expect($attempt->refresh()->status)->toBe('approved');
+});
+
+it('sweeps given up attempts into the second look but leaves superseded ones alone', function () {
+    Queue::fake([RecoverAbandonedMpgsAttempt::class, RecordMpgsAttemptOutcome::class]);
+    $payment = Payment::factory()->mpgs()->create();
+    $given = MpgsChargeAttempt::factory()->create(['payment_id' => $payment->id, 'status' => 'abandoned', 'decline_reason' => RecoverAbandonedMpgsAttempt::ABANDONED_REASON]);
+    MpgsChargeAttempt::factory()->create(['payment_id' => $payment->id, 'sequence' => 2, 'status' => 'abandoned', 'decline_reason' => 'superseded by newer session']);
+
+    (new MpgsStaleAttemptSweep)();
+
+    Queue::assertPushed(RecoverAbandonedMpgsAttempt::class, 1);
+    Queue::assertPushed(RecoverAbandonedMpgsAttempt::class, fn ($job) => $job->attemptId === $given->id);
 });
