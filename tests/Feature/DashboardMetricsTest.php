@@ -127,7 +127,7 @@ it('excludes revenue trend points paid outside the selected range even if create
     expect($trend)->toBeEmpty();
 });
 
-it('defaults the dashboard to an all-time window when no filters are applied', function () {
+it('defaults the dashboard to the current month when no dates are given', function () {
     $admin = User::factory()->create();
     $admin->syncRoles(['admin']);
 
@@ -135,10 +135,49 @@ it('defaults the dashboard to an all-time window when no filters are applied', f
         ->get(route('dashboard'))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('filters.from', null)
-            ->where('filters.to', null)
+            ->where('filters.from', now()->startOfMonth()->toDateString())
+            ->where('filters.to', now()->toDateString())
+            ->where('filters.range_defaulted', true)
+            ->where('defaultRange.from', now()->startOfMonth()->toDateString())
+            ->where('defaultRange.to', now()->toDateString())
         );
 });
+
+it('uses the dates from the request instead of the month default', function () {
+    $admin = User::factory()->create();
+    $admin->syncRoles(['admin']);
+
+    $this->actingAs($admin)
+        ->get(route('dashboard', ['from' => '2020-01-01', 'to' => '2020-01-31']))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('filters.from', '2020-01-01')
+            ->where('filters.to', '2020-01-31')
+            ->where('filters.range_defaulted', false)
+        );
+});
+
+it('keeps Accounts Today on today while the month default is applied', function () {
+    $brand = Brand::factory()->create();
+    $account = StripeAccount::factory()->create();
+
+    Payment::factory()->for($brand)->create([
+        'stripe_account_id' => $account->id,
+        'amount' => 5000,
+        'currency' => 'usd',
+        'status' => 'completed',
+        'created_at' => now()->subDay(),
+        'paid_at' => now()->subDay(),
+    ]);
+
+    $filters = [
+        'from' => now()->startOfMonth()->toDateString(),
+        'to' => now()->toDateString(),
+    ];
+
+    expect(DashboardMetrics::for($filters + ['range_defaulted' => true])['accountsToday'])->toBeEmpty();
+    expect(DashboardMetrics::for($filters)['accountsToday'])->not->toBeEmpty();
+})->skip(fn () => now()->day === 1, 'Yesterday is not in the current month on the 1st.');
 
 it('narrows results when a currency filter is applied', function () {
     seedDashboardPayments();

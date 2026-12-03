@@ -26,7 +26,21 @@ class DashboardController extends Controller
 
         $filters['received'] = $request->boolean('received');
 
+        // No dates given: show the current month so far. The page also gets this range
+        // so "Clear" can return to it, and Accounts Today stays on "today" for it.
+        $defaultRange = [
+            'from' => now()->startOfMonth()->toDateString(),
+            'to' => now()->toDateString(),
+        ];
+
+        if (empty($filters['from']) && empty($filters['to'])) {
+            $filters['from'] = $defaultRange['from'];
+            $filters['to'] = $defaultRange['to'];
+            $filters['range_defaulted'] = true;
+        }
+
         $props = DashboardMetrics::for($filters);
+        $props['defaultRange'] = $defaultRange;
 
         if ($request->user()->hasRole('admin')) {
             $props['lockedPayments'] = DashboardMetrics::lockedPayments();

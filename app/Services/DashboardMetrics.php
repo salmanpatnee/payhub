@@ -27,7 +27,7 @@ use Illuminate\Support\Collection;
  * All money is kept as integer cents and never summed across currencies —
  * USD and GBP are reported on separate keys. Formatting happens on the client.
  *
- * @phpstan-type Filters array{from?: string|null, to?: string|null, brand_id?: int|string|null, relationship_manager_id?: int|string|null, provider?: string|null, account?: string|null, currency?: string|null, received?: bool|null}
+ * @phpstan-type Filters array{from?: string|null, to?: string|null, brand_id?: int|string|null, relationship_manager_id?: int|string|null, provider?: string|null, account?: string|null, currency?: string|null, received?: bool|null, range_defaulted?: bool|null}
  */
 class DashboardMetrics
 {
@@ -385,9 +385,9 @@ class DashboardMetrics
     /**
      * Per-account "right now" intake. Respects an explicit dashboard date
      * filter same as every other panel, but — unlike the rest of the
-     * dashboard, which defaults to all-time — this panel's own default
-     * (no filter applied) is "today", since it's an operational, right-now
-     * view rather than a historical total.
+     * dashboard, which defaults to the current month — this panel's own
+     * default (no dates picked, so `range_defaulted`) is "today", since it's
+     * an operational, right-now view rather than a historical total.
      *
      * Accepted = completed payments paid within the range. Pending = pending
      * links created within the range (still live, may convert). Currencies
@@ -400,7 +400,7 @@ class DashboardMetrics
         $from = $this->filters['from'] ?? null;
         $to = $this->filters['to'] ?? null;
 
-        if (! $from && ! $to) {
+        if ((! $from && ! $to) || ($this->filters['range_defaulted'] ?? false)) {
             $from = $to = Carbon::today()->toDateString();
         }
 
@@ -643,6 +643,7 @@ class DashboardMetrics
             'account' => $this->filters['account'] ?? null,
             'currency' => $this->filters['currency'] ?? null,
             'received' => $this->receivedMode(),
+            'range_defaulted' => (bool) ($this->filters['range_defaulted'] ?? false),
         ];
     }
 

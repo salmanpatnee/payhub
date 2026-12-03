@@ -14,11 +14,16 @@ function formatDate(dateStr: string): string {
 
 /**
  * Range-aware label, e.g. "1 Jul 2026 – 14 Jul 2026", "From 1 Jul 2026", "Through 14 Jul 2026".
- * Unlike the rest of the dashboard (which defaults to all-time), this panel's own
- * default — no filter applied — is "Today", since it's an operational, right-now view.
+ * Unlike the rest of the dashboard (which defaults to the current month), this panel's own
+ * default — no dates picked (`range_defaulted`) — is "Today", since it's an operational,
+ * right-now view.
  */
 const rangeLabel = computed(() => {
-    const { from, to } = props.filters;
+    const { from, to, range_defaulted } = props.filters;
+
+    if (range_defaulted) {
+        return 'Today';
+    }
 
     if (from && to) {
         return `${formatDate(from)} – ${formatDate(to)}`;
