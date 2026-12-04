@@ -82,5 +82,7 @@ jobs:
             # Set the Environment variable PHP_BIN on servers whose PHP 8.3 is somewhere else (cPanel).
             PHP="${{ vars.PHP_BIN || '/opt/alt/php83/usr/bin/php' }}"
             $PHP artisan migrate --force
+            # Only clear the caches. Do not build the route or config cache here: PayHub's own
+            # deploy steps never do, and on /payhub folder installs a cached build gave
+            # "405 Method Not Allowed" until it was cleared by hand.
             $PHP artisan optimize:clear
-            $PHP artisan optimize
