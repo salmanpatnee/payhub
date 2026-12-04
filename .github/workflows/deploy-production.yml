@@ -23,7 +23,7 @@ jobs:
       # One failing server must not stop the others.
       fail-fast: false
       matrix:
-        target: [production, prismconsultant, britishhub, deepsync, skybridge, brandscript]
+        target: [production, prismconsultant, britishhub, deepsync, skybridge, brandscript, visionaryalpha]
     # Never let two deploys to the same server run at the same time.
     concurrency:
       group: deploy-${{ matrix.target }}
