@@ -7,7 +7,8 @@ use Carbon\CarbonImmutable;
 /**
  * Reads a decoded Dodo webhook body. With DodoClient this is the only place that knows Dodo
  * field names (spec 0017, AC-15). Names follow Dodo's docs (`type`, `timestamp`, `data.payment_id`,
- * `data.total_amount`, `data.currency`, `data.metadata`) and are unconfirmed until the staging check;
+ * `data.total_amount`, `data.currency`, `data.metadata`, `data.checkout_session_id`), confirmed against a real
+ * `payment.succeeded` on staging on 2026-12-05 (`data.created_at` is when the payment was made, `timestamp` is the event time);
  * a field that is missing returns null, so the job fails closed and never completes a payment.
  */
 class DodoWebhookPayload
