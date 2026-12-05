@@ -97,17 +97,18 @@ return [
         // Embed mode (spec 0018, AC-3): no apple_pay, because this deployment does not serve Dodo's domain file.
         'embed_payment_methods' => ['credit', 'debit', 'google_pay'],
         // CSP hosts for the embed, added only on the pay page of an embed account (AC-11). A starting set from
-        // Dodo's checkout hosts; the staging probe (AC-13) confirms or widens it.
+        // Dodo's checkout hosts. sdk-v2.custom.hs.dodopayments.com (Dodo's wallet SDK script) was added after
+        // the first staging run (2026-12-05); the live list is the same guess until a live run confirms it.
         'embed_hosts' => [
             'test_mode' => [
-                'script' => ['https://test.checkout.dodopayments.com'],
+                'script' => ['https://test.checkout.dodopayments.com', 'https://sdk-v2.custom.hs.dodopayments.com', 'https://pay.google.com'],
                 'frame' => ['https://test.checkout.dodopayments.com', 'https://pay.google.com'],
-                'connect' => ['https://test.checkout.dodopayments.com', 'https://test.dodopayments.com'],
+                'connect' => ['https://test.checkout.dodopayments.com', 'https://test.dodopayments.com', 'https://sdk-v2.custom.hs.dodopayments.com'],
             ],
             'live_mode' => [
-                'script' => ['https://checkout.dodopayments.com'],
+                'script' => ['https://checkout.dodopayments.com', 'https://sdk-v2.custom.hs.dodopayments.com', 'https://pay.google.com'],
                 'frame' => ['https://checkout.dodopayments.com', 'https://pay.google.com'],
-                'connect' => ['https://checkout.dodopayments.com', 'https://live.dodopayments.com'],
+                'connect' => ['https://checkout.dodopayments.com', 'https://live.dodopayments.com', 'https://sdk-v2.custom.hs.dodopayments.com'],
             ],
         ],
         // Smallest and largest payment PayHub accepts, in minor units. Dodo sets no maximum, PayHub does.
