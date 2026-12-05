@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Concerns;
 
+use App\Models\DodoAccount;
 use App\Models\UserPaymentAccount;
 
 /**
@@ -26,6 +27,56 @@ trait ResolvesWhopPayment
     private function resolvesToKurv(): bool
     {
         return $this->resolvesToProvider('kurv');
+    }
+
+    /** Same check for Dodo (spec 0017, AC-3): the Dodo pay page never asks for an email either. */
+    private function resolvesToDodo(): bool
+    {
+        return $this->resolvesToProvider('dodo');
+    }
+
+    /**
+     * Dodo's amount limits and the saved product id for the currency (spec 0017, AC-3).
+     * Returns a plain message when the request must be refused, else null.
+     */
+    private function dodoLimitFailure(mixed $amount): ?string
+    {
+        if (! $this->resolvesToDodo() || ! is_numeric($amount)) {
+            return null;
+        }
+
+        $currency = strtolower((string) $this->input('currency'));
+        $minimum = config("services.dodo.minimums.{$currency}");
+        $maximum = config("services.dodo.maximums.{$currency}");
+
+        // Any other currency is refused by the currency rule.
+        if ($minimum === null || $maximum === null) {
+            return null;
+        }
+
+        $cents = (int) round(((float) $amount) * 100);
+        $symbol = $currency === 'gbp' ? '£' : '$';
+
+        if ($cents < $minimum) {
+            return 'A Dodo payment must be at least '.$symbol.number_format($minimum / 100, 2).'.';
+        }
+
+        if ($cents > $maximum) {
+            return 'A Dodo payment cannot be more than '.$symbol.number_format($maximum / 100, 2).'.';
+        }
+
+        $user = $this->user();
+        $accountId = $user !== null && $user->hasRole('agent')
+            ? UserPaymentAccount::where('user_id', $user->id)->where('currency', $currency)->where('provider', 'dodo')->value('account_id')
+            : $this->input('account_id');
+
+        $account = $accountId !== null ? DodoAccount::find($accountId) : null;
+
+        if ($account !== null && $account->productIdFor($currency) === null) {
+            return 'This Dodo account has no '.strtoupper($currency).' product saved. Ask an admin to add it.';
+        }
+
+        return null;
     }
 
     private function resolvesToProvider(string $provider): bool

@@ -77,6 +77,16 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Dodo (spec 0017, AC-7): 10 checkout calls per payment and `ip_cap_per_hour` per IP per hour. Reuse calls count.
+        RateLimiter::for('dodo-checkout', function (Request $request): array {
+            $tooMany = fn () => response()->json(['message' => 'Too many attempts. Please try again later.'], 429);
+
+            return [
+                Limit::perHour(10)->by('dodo-payment:'.($request->route('payment') ?? $request->ip()))->response($tooMany),
+                Limit::perHour((int) config('services.dodo.ip_cap_per_hour', 30))->by('dodo-ip:'.$request->ip())->response($tooMany),
+            ];
+        });
+
         // Kurv (spec 0010, AC-6): 10 checkout calls per payment and 30 per IP per hour. Reuse calls count.
         RateLimiter::for('kurv-checkout', function (Request $request): array {
             $tooMany = fn () => response()->json(['message' => 'Too many attempts. Please try again later.'], 429);

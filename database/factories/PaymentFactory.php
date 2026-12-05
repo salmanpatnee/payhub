@@ -14,6 +14,7 @@ use App\Models\SquareAccount;
 use App\Models\StripeAccount;
 use App\Models\User;
 use App\Models\VivaAccount;
+use App\Models\DodoAccount;
 use App\Models\WhopAccount;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -149,6 +150,17 @@ class PaymentFactory extends Factory
             'stripe_account_id' => null,
             'client_email' => 'client@example.com',
             'whop_account_id' => WhopAccount::factory(),
+        ]);
+    }
+
+    /** Dodo payment: no currency lock, needs a client email. */
+    public function dodo(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'provider' => 'dodo',
+            'stripe_account_id' => null,
+            'client_email' => 'client@example.com',
+            'dodo_account_id' => DodoAccount::factory(),
         ]);
     }
 

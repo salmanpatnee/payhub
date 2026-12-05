@@ -1,7 +1,7 @@
 # 0017. Dodo Payments as the twelfth payment provider, with Dodo's hosted checkout opened by redirect
 
 **Date**: 2026-12-04
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
