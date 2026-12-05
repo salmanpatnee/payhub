@@ -139,22 +139,53 @@ it('answers 502 and saves nothing when Dodo fails', function () {
 
 // ---- Reuse and replacement (AC-7) ----
 
-it('reuses a live session without calling Dodo', function () {
-    Http::fake();
+it('reuses a live session that has no payment and creates nothing at Dodo', function () {
+    Http::fake(['*/checkouts/cks_old' => Http::response(['id' => 'cks_old', 'payment_id' => null, 'payment_status' => null])]);
     $payment = dodoCheckoutPayment([], ['dodo_session_id' => 'cks_old', 'dodo_checkout_url' => 'https://test.checkout.dodopayments.com/session/cks_old', 'dodo_session_expires_at' => now()->addHour()]);
     giveDodoConsent($payment);
 
     $this->postJson("/pay/{$payment->uuid}/dodo/checkout")->assertOk()->assertJson(['url' => 'https://test.checkout.dodopayments.com/session/cks_old']);
-    Http::assertNothingSent();
+    Http::assertNotSent(fn ($r) => $r->method() === 'POST');
+});
+
+it('replaces a live session where a payment already failed, so a retry does not land on the Payment Failed page', function () {
+    Http::fake([
+        '*/checkouts/cks_old' => Http::response(['id' => 'cks_old', 'payment_id' => 'pay_failed', 'payment_status' => 'failed']),
+        '*/checkouts' => Http::response(['session_id' => 'cks_new', 'checkout_url' => 'https://test.checkout.dodopayments.com/session/cks_new'], 200),
+    ]);
+    $payment = dodoCheckoutPayment([], ['dodo_session_id' => 'cks_old', 'dodo_checkout_url' => 'https://test.checkout.dodopayments.com/session/cks_old', 'dodo_session_expires_at' => now()->addHour()]);
+    giveDodoConsent($payment);
+
+    $this->postJson("/pay/{$payment->uuid}/dodo/checkout")->assertOk()->assertJson(['url' => 'https://test.checkout.dodopayments.com/session/cks_new']);
+
+    expect($payment->fresh()->dodo_session_id)->toBe('cks_new')->and($payment->fresh()->status)->toBe('pending');
+});
+
+it('waits instead of opening a second checkout when a live session has a payment in flight', function () {
+    Http::fake(['*/checkouts/cks_old' => Http::response(['id' => 'cks_old', 'payment_id' => 'pay_1', 'payment_status' => 'processing'])]);
+    $payment = dodoCheckoutPayment([], ['dodo_session_id' => 'cks_old', 'dodo_checkout_url' => 'https://x.test/cks_old', 'dodo_session_expires_at' => now()->addHour()]);
+    giveDodoConsent($payment);
+
+    $this->postJson("/pay/{$payment->uuid}/dodo/checkout")->assertOk()->assertExactJson(['state' => 'waiting']);
+
+    Http::assertNotSent(fn ($r) => $r->method() === 'POST');
+});
+
+it('keeps the saved link when the status read fails on a live session', function () {
+    Http::fake(['*/checkouts/cks_old' => Http::response([], 500)]);
+    $payment = dodoCheckoutPayment([], ['dodo_session_id' => 'cks_old', 'dodo_checkout_url' => 'https://x.test/cks_old', 'dodo_session_expires_at' => now()->addHour()]);
+    giveDodoConsent($payment);
+
+    $this->postJson("/pay/{$payment->uuid}/dodo/checkout")->assertOk()->assertJson(['url' => 'https://x.test/cks_old']);
 });
 
 it('treats a session as live until expiry plus the grace period', function () {
-    Http::fake();
+    Http::fake(['*/checkouts/cks_old' => Http::response(['id' => 'cks_old', 'payment_id' => null, 'payment_status' => null])]);
     $payment = dodoCheckoutPayment([], ['dodo_session_id' => 'cks_old', 'dodo_checkout_url' => 'https://x.test/cks_old', 'dodo_session_expires_at' => now()->subMinutes(5)]);
     giveDodoConsent($payment);
 
     $this->postJson("/pay/{$payment->uuid}/dodo/checkout")->assertOk()->assertJson(['url' => 'https://x.test/cks_old']);
-    Http::assertNothingSent();
+    Http::assertNotSent(fn ($r) => $r->method() === 'POST');
 });
 
 function expiredDodoSession(): Payment
