@@ -166,12 +166,8 @@ function submit() {
                             v-model="form.checkout_mode"
                             class="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
                         >
-                            <option value="redirect">
-                                Redirect (send the client to Dodo's page)
-                            </option>
-                            <option value="embed">
-                                Embed (Dodo's form inside the pay page, no Apple Pay)
-                            </option>
+                            <option value="redirect">Redirect</option>
+                            <option value="embed">Embed</option>
                         </select>
                         <InputError :message="form.errors.checkout_mode" />
                     </div>
