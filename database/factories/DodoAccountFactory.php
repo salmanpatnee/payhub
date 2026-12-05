@@ -18,6 +18,7 @@ class DodoAccountFactory extends Factory
             'api_key' => 'dodo_test_placeholder_for_dev_only',
             'webhook_secret' => null,
             'environment' => 'test_mode',
+            'checkout_mode' => 'redirect',
             'product_id_usd' => 'pdt_'.$this->faker->regexify('[a-zA-Z0-9]{14}'),
             'product_id_gbp' => 'pdt_'.$this->faker->regexify('[a-zA-Z0-9]{14}'),
             'is_active' => true,

@@ -34,6 +34,7 @@ defineOptions({
 const form = useForm({
     account_name: '',
     environment: 'test_mode',
+    checkout_mode: 'redirect',
     product_id_usd: '',
     product_id_gbp: '',
     webhook_secret: '',
@@ -156,6 +157,23 @@ function submit() {
                             <option value="live_mode">Live mode</option>
                         </select>
                         <InputError :message="form.errors.environment" />
+                    </div>
+
+                    <div class="grid gap-2">
+                        <Label for="checkout_mode">Checkout mode</Label>
+                        <select
+                            id="checkout_mode"
+                            v-model="form.checkout_mode"
+                            class="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
+                        >
+                            <option value="redirect">
+                                Redirect (send the client to Dodo's page)
+                            </option>
+                            <option value="embed">
+                                Embed (Dodo's form inside the pay page, no Apple Pay)
+                            </option>
+                        </select>
+                        <InputError :message="form.errors.checkout_mode" />
                     </div>
 
                     <div class="grid gap-2">

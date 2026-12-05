@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, router, useHttp } from '@inertiajs/vue3'
 import { AlertCircle, X } from 'lucide-vue-next'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeConsent } from '@/actions/App/Http/Controllers/ClientPaymentController'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -9,6 +9,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogTitle, DialogClose, DialogDescription } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import PaymentLayout from '@/layouts/PaymentLayout.vue'
+import { mountDodoEmbed, unmountDodoEmbed } from '@/lib/dodoEmbed'
+import type { DodoBreakdown, DodoEmbedEvent } from '@/lib/dodoEmbed'
 import { formatMoney } from '@/lib/utils'
 
 type Policy = { key: string; title: string; version: string; html: string }
@@ -33,6 +35,8 @@ const props = defineProps<{
     hasConsent: boolean
     hasSession: boolean
     returnStatus: 'succeeded' | 'failed' | null
+    checkoutMode: 'redirect' | 'embed'
+    dodoEnvironment: 'test' | 'live'
 }>()
 
 // Fixed client messages (spec 0017, AC-9). Dodo text never reaches this page.
@@ -42,12 +46,28 @@ const FIXED = {
     tooMany: 'Too many attempts. Please try again later.',
     failed: 'We could not start your payment. Please try again.',
     declined: 'Your payment was not completed. Please try again.',
+    frameFailed: 'Your payment could not be shown here. Please try again.',
+    frameStalled: 'The payment form did not load. You can pay on our payment partner\'s page instead.',
     consent: 'You must agree to the Terms & Conditions, Refund Policy, and Privacy Policy before proceeding.',
 } as const
 
 // 'ready': consent plus Pay now. 'starting': waiting for the checkout endpoint.
 // 'waiting': the payment has a Dodo session or the client came back paid, polling. 'timed-out': 10 minutes of waiting.
 type UiState = 'ready' | 'starting' | 'waiting' | 'timed-out'
+
+// Spec 0018: embed mode draws Dodo's form in a frame on this page. Redirect mode (spec 0017) is untouched.
+const isEmbed = props.checkoutMode === 'embed'
+// Dodo may return the client to this page inside its own frame; then only a blank notice shows (AC-12).
+const inFrame = typeof window !== 'undefined' && window.self !== window.top
+const FRAME_ELEMENT_ID = 'dodo-inline-checkout'
+const FRAME_READY_MS = 15000
+
+// 'idle': nothing mounted. 'loading' / 'mounted': the frame is up. 'failed': Try again. 'stalled': fallback button.
+type EmbedState = 'idle' | 'loading' | 'mounted' | 'failed' | 'stalled'
+const embedState = ref<EmbedState>('idle')
+const breakdown = ref<DodoBreakdown | null>(null)
+const savedUrl = ref<string | null>(null)
+let readyTimer: ReturnType<typeof setTimeout> | null = null
 
 const STORAGE_KEY = `dodo-confirming:${props.payment.uuid}`
 const POLL_INTERVAL_MS = 3000
@@ -175,8 +195,12 @@ async function pollStatus(): Promise<void> {
     giveUpIfDue()
 }
 
-function startWaiting(): void {
-    uiState.value = 'waiting'
+function startWaiting(quiet = false): void {
+    // The quiet poll (embed, after Pay is clicked in the frame) keeps the frame visible so a failed card can retry.
+    if (!quiet) {
+        uiState.value = 'waiting'
+    }
+
     startedAt = readStartedAt() ?? Date.now()
     writeStartedAt(startedAt)
 
@@ -298,13 +322,169 @@ function stripReturnQuery(): void {
     }
 }
 
+// Frame stall reports (AC-9): a fixed event name, Dodo's short code and message. Fire and forget, never blocks.
+function reportEvent(event: string, code: string | null = null, text: string | null = null): void {
+    void fetch(`/pay/${props.payment.uuid}/dodo/event`, {
+        method: 'POST',
+        headers: csrfHeaders(),
+        body: JSON.stringify({ event, code: code?.slice(0, 200) ?? null, message: text?.slice(0, 500) ?? null }),
+    }).catch(() => undefined)
+}
+
+function clearReadyTimer(): void {
+    if (readyTimer !== null) {
+        clearTimeout(readyTimer)
+        readyTimer = null
+    }
+}
+
+function closeFrame(): void {
+    clearReadyTimer()
+    unmountDodoEmbed()
+}
+
+function onFrameEvent(event: DodoEmbedEvent): void {
+    if (event.kind === 'ready') {
+        clearReadyTimer()
+        embedState.value = 'mounted'
+    } else if (event.kind === 'breakdown') {
+        breakdown.value = event.breakdown
+    } else if (event.kind === 'pay_clicked') {
+        // A hint only: start asking whether the webhook has completed the payment (AC-7).
+        startWaiting(true)
+    } else if (event.kind === 'error' || event.kind === 'expired') {
+        // A completed poll answer still wins: the poll keeps running behind this message (AC-8c).
+        reportEvent(event.kind === 'error' ? 'frame_error' : 'link_expired', event.kind === 'error' ? event.code : null, event.kind === 'error' ? event.message : null)
+        closeFrame()
+        embedState.value = 'failed'
+        message.value = FIXED.frameFailed
+    }
+}
+
+async function mountEmbed(): Promise<void> {
+    message.value = null
+    consentError.value = undefined
+
+    // No Dodo session is created before consent is recorded, and nothing mounts without it (AC-4).
+    if (!consent.value) {
+        consentError.value = FIXED.consent
+        embedState.value = 'idle'
+
+        return
+    }
+
+    embedState.value = 'loading'
+
+    if (!(await recordConsent())) {
+        embedState.value = 'idle'
+        message.value = FIXED.failed
+
+        return
+    }
+
+    try {
+        const response = await fetch(`/pay/${props.payment.uuid}/dodo/checkout`, { method: 'POST', headers: csrfHeaders(), body: '{}' })
+
+        if (!response.ok) {
+            embedState.value = 'failed'
+            message.value = response.status === 409 ? FIXED.busy : response.status === 422 ? FIXED.unavailable : response.status === 429 ? FIXED.tooMany : FIXED.failed
+
+            return
+        }
+
+        const data: { url?: string; state?: string } = await response.json().catch(() => ({}))
+
+        if (data.state === 'waiting') {
+            closeFrame()
+            embedState.value = 'idle'
+            startWaiting()
+
+            return
+        }
+
+        if (typeof data.url !== 'string' || !data.url.startsWith('https://')) {
+            embedState.value = 'failed'
+            message.value = FIXED.failed
+
+            return
+        }
+
+        savedUrl.value = data.url
+        await nextTick()
+        readyTimer = setTimeout(() => {
+            reportEvent('frame_not_ready')
+            closeFrame()
+            embedState.value = 'stalled'
+            message.value = FIXED.frameStalled
+        }, FRAME_READY_MS)
+
+        await mountDodoEmbed({ mode: props.dodoEnvironment, checkoutUrl: data.url, elementId: FRAME_ELEMENT_ID, onEvent: onFrameEvent })
+    } catch (error) {
+        const sdkMissing = error instanceof Error && error.message === 'sdk_not_loaded'
+
+        reportEvent(sdkMissing ? 'sdk_not_loaded' : 'mount_failed')
+        closeFrame()
+        embedState.value = savedUrl.value !== null ? 'stalled' : 'failed'
+        message.value = savedUrl.value !== null ? FIXED.frameStalled : FIXED.failed
+    }
+}
+
+// "Try again": the checkout endpoint replaces a session where a payment already failed, then a fresh frame mounts.
+function retryEmbed(): void {
+    closeFrame()
+    void mountEmbed()
+}
+
+// "Pay on Dodo's page instead": the same saved checkout address, https only.
+function payOnDodoPage(): void {
+    if (savedUrl.value !== null && savedUrl.value.startsWith('https://')) {
+        window.location.assign(savedUrl.value)
+    }
+}
+
+const frameSummary = computed(() => {
+    const b = breakdown.value
+
+    if (!b || b.total === null) {
+        return null
+    }
+
+    const currency = (b.currency ?? props.payment.currency).toLowerCase()
+
+    return {
+        item: props.payment.package ?? props.payment.service ?? 'Payment',
+        subTotal: b.subTotal !== null ? formatMoney(b.subTotal, currency) : null,
+        tax: b.tax !== null ? formatMoney(b.tax, currency) : null,
+        total: `${formatMoney(b.total, currency)} ${currency.toUpperCase()}`,
+    }
+})
+
+// If the box is ticked again after an unticked load, the frame mounts then.
+watch(consent, (ticked) => {
+    if (isEmbed && ticked && embedState.value === 'idle' && uiState.value === 'ready') {
+        void mountEmbed()
+    }
+})
+
 onMounted(() => {
+    // Inside Dodo's own frame nothing runs: the top page keeps polling (AC-12).
+    if (inFrame) {
+        return
+    }
+
     stripReturnQuery()
 
     // A failed return shows the fixed message and Pay now again (the saved session is reused while it lives).
     if (props.returnStatus === 'failed') {
         writeStartedAt(null)
         message.value = FIXED.declined
+
+        // Embed: show the message and a fresh frame (the endpoint replaces the failed session).
+        if (isEmbed) {
+            void mountEmbed().then(() => {
+                message.value = message.value ?? FIXED.declined
+            })
+        }
 
         return
     }
@@ -313,11 +493,18 @@ onMounted(() => {
     // without paying (Back button, reopened link) still sees Pay now, with a note not to pay twice (AC-9).
     if (props.returnStatus === 'succeeded' || readStartedAt() !== null) {
         startWaiting()
+
+        return
+    }
+
+    if (isEmbed) {
+        void mountEmbed()
     }
 })
 
 onBeforeUnmount(() => {
     stopPolling()
+    closeFrame()
 })
 </script>
 
@@ -338,11 +525,17 @@ onBeforeUnmount(() => {
     >
         <Head :title="`Pay ${props.brand.name}`" />
 
-        <div class="form-content space-y-6" :style="{ '--brand-primary': brand.primary_color }">
+        <!-- Dodo returned the client inside its own frame: show a blank notice only, the top page keeps polling (AC-12). -->
+        <div v-if="inFrame" class="py-12 text-center text-sm text-slate-500">Payment received, confirming</div>
+
+        <div v-else class="form-content space-y-6" :style="{ '--brand-primary': brand.primary_color }">
             <template v-if="uiState !== 'timed-out'">
                 <div>
                     <h1 class="text-2xl font-bold tracking-tight text-slate-900">Complete your payment</h1>
-                    <p class="text-sm text-slate-500 mt-1.5 leading-relaxed">
+                    <p v-if="isEmbed" class="text-sm text-slate-500 mt-1.5 leading-relaxed">
+                        You will pay securely below. You will see a receipt once the payment is confirmed.
+                    </p>
+                    <p v-else class="text-sm text-slate-500 mt-1.5 leading-relaxed">
                         You will pay securely on our payment partner's page, then come back here. You will see a receipt once the payment is confirmed.
                     </p>
                 </div>
@@ -358,11 +551,11 @@ onBeforeUnmount(() => {
                         <AlertDescription>{{ message }}</AlertDescription>
                     </Alert>
 
-                    <Alert v-if="hasSession && !message">
+                    <Alert v-if="hasSession && !message && !isEmbed">
                         <AlertCircle class="size-4" />
                         <AlertDescription>
                             You may have already started this payment. If you paid, please do not pay again.
-                            <button type="button" class="underline cursor-pointer" @click="startWaiting">Check my payment</button>
+                            <button type="button" class="underline cursor-pointer" @click="startWaiting()">Check my payment</button>
                         </AlertDescription>
                     </Alert>
 
@@ -372,7 +565,27 @@ onBeforeUnmount(() => {
                             <span class="text-lg font-semibold text-slate-900">{{ formatMoney(payment.amount, payment.currency) }}</span>
                         </div>
 
+                        <!-- Embed (spec 0018): Dodo draws the form and its own footer; there is no Pay now button. -->
+                        <template v-if="isEmbed">
+                            <div v-if="frameSummary" class="space-y-1 rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-600" data-test="dodo-summary">
+                                <div class="flex justify-between"><span>{{ frameSummary.item }}</span><span v-if="frameSummary.subTotal">{{ frameSummary.subTotal }}</span></div>
+                                <div v-if="frameSummary.tax" class="flex justify-between"><span>Tax</span><span>{{ frameSummary.tax }}</span></div>
+                                <div class="flex justify-between font-semibold text-slate-900"><span>Total</span><span>{{ frameSummary.total }}</span></div>
+                            </div>
+
+                            <p v-if="embedState === 'loading'" class="text-sm text-slate-500">Loading the payment form</p>
+                            <div v-show="embedState === 'loading' || embedState === 'mounted'" :id="FRAME_ELEMENT_ID" class="w-full" />
+
+                            <Button v-if="embedState === 'stalled'" type="button" class="w-full cursor-pointer" variant="outline" @click="payOnDodoPage">
+                                Pay on Dodo's page instead
+                            </Button>
+                            <Button v-else-if="embedState === 'failed' || (embedState === 'idle' && consent && message)" type="button" class="w-full cursor-pointer" @click="retryEmbed">
+                                Try again
+                            </Button>
+                        </template>
+
                         <Button
+                            v-else
                             type="button"
                             class="w-full bg-[var(--btn-color)] text-white hover:bg-[var(--btn-color)]/90 focus-visible:ring-[var(--btn-color)]/50 font-semibold cursor-pointer"
                             :style="{ '--btn-color': brand.secondary_color || brand.primary_color }"
@@ -391,7 +604,7 @@ onBeforeUnmount(() => {
                             id="policy-consent"
                             v-model="consent"
                             :aria-invalid="!!consentError"
-                            :disabled="consentBusy || uiState !== 'ready'"
+                            :disabled="consentBusy || uiState !== 'ready' || (isEmbed && embedState !== 'idle')"
                             class="mt-px size-3.5 shrink-0 data-[state=checked]:!bg-slate-400 data-[state=checked]:!border-slate-400 data-[state=checked]:!text-white"
                             @update:model-value="consentError = undefined"
                         />

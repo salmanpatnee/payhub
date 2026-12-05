@@ -187,6 +187,11 @@ class Payment extends Model
         return $this->hasMany(PaymentAttempt::class);
     }
 
+    public function dodoPageEvents(): HasMany
+    {
+        return $this->hasMany(DodoPageEvent::class);
+    }
+
     public function nmiChargeAttempts(): HasMany
     {
         return $this->hasMany(NmiChargeAttempt::class);

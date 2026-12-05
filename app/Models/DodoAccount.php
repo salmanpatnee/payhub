@@ -11,7 +11,7 @@ class DodoAccount extends Model
     use HasFactory;
 
     protected $fillable = [
-        'account_name', 'prefix', 'environment', 'product_id_usd', 'product_id_gbp', 'is_active',
+        'account_name', 'prefix', 'environment', 'checkout_mode', 'product_id_usd', 'product_id_gbp', 'is_active',
         // api_key and webhook_secret are NOT mass-assignable, assign explicitly only
     ];
 

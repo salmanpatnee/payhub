@@ -80,6 +80,24 @@ type AttemptHistory =
         summary: { first_attempt_at: string | null; last_attempt_at: string | null; transaction_id: string | null; status: string };
     };
 
+type FrameEvent = {
+    id: number;
+    event: string;
+    code: string | null;
+    message: string | null;
+    client_info: string | null;
+    created_at: string | null;
+};
+
+// Plain words for each Dodo embed frame event (spec 0018, AC-10).
+const frameEventLabels: Record<string, string> = {
+    sdk_not_loaded: 'Dodo script did not load',
+    frame_not_ready: 'Payment form did not load in 15 seconds',
+    frame_error: 'Payment form reported an error',
+    link_expired: 'Payment session expired',
+    mount_failed: 'Payment form could not open',
+};
+
 const props = defineProps<{
     payment: PaymentDetail;
     isAdmin: boolean;
@@ -87,6 +105,7 @@ const props = defineProps<{
     canViewStripeAccount: boolean;
     attempts: AttemptHistory | null;
     attemptLog: PaymentAttemptLogData | null;
+    frameEvents: FrameEvent[] | null;
 }>();
 
 // Attempt statuses reuse the payment badge tones.
@@ -515,6 +534,26 @@ const labelClass = 'text-[11px] font-semibold uppercase tracking-widest text-mut
 
         <!-- Shared attempt log (admins only; null for everyone else and for providers with no extractor) -->
         <PaymentAttemptLog v-if="attemptLog" :log="attemptLog" />
+
+        <!-- Dodo embed frame events (admins only; null for everyone else and for other providers) -->
+        <Card v-if="frameEvents && frameEvents.length" class="gap-0 overflow-hidden py-0">
+            <div class="flex items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
+                <h2 class="text-lg font-semibold">Frame events</h2>
+                <span class="rounded-md bg-muted px-2 py-1 text-xs font-semibold text-muted-foreground">Admins only</span>
+            </div>
+            <ul class="divide-y divide-border">
+                <li v-for="e in frameEvents" :key="e.id" class="px-5 py-3.5 text-sm sm:px-6">
+                    <div class="flex flex-wrap items-baseline justify-between gap-2">
+                        <span class="font-medium">{{ frameEventLabels[e.event] ?? e.event }}</span>
+                        <span class="text-xs tabular-nums text-muted-foreground">{{ e.created_at ? formatDateTime(e.created_at) : '' }}</span>
+                    </div>
+                    <p v-if="e.code || e.message" class="mt-1 break-words text-xs text-muted-foreground">
+                        <span v-if="e.code">[{{ e.code }}] </span>{{ e.message }}
+                    </p>
+                    <p v-if="e.client_info" class="mt-0.5 text-xs text-muted-foreground">{{ e.client_info }}</p>
+                </li>
+            </ul>
+        </Card>
 
         <!-- Attempt history (admins only; the server sends null for everyone else) -->
         <Card v-if="attempts" class="gap-0 overflow-hidden py-0">

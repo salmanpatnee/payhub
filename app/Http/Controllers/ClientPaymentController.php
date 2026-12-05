@@ -177,6 +177,9 @@ class ClientPaymentController extends Controller
             'policies' => $this->policyProps(),
             'hasConsent' => $payment->consents()->exists(),
             'hasSession' => $hasSession,
+            // Spec 0018, AC-2: which front end to draw, and the SDK mode (test or live). Never secrets.
+            'checkoutMode' => $account?->checkout_mode === 'embed' ? 'embed' : 'redirect',
+            'dodoEnvironment' => $account?->environment === 'live_mode' ? 'live' : 'test',
             // Display only: payment_id and email in the return query are ignored. Never changes status.
             'returnStatus' => $returnStatus,
         ]);

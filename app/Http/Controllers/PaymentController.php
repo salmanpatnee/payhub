@@ -676,6 +676,7 @@ class PaymentController extends Controller
             'canViewStripeAccount' => $canViewStripeAccount,
             'attempts' => $user->hasRole('admin') ? $this->attemptHistory($payment) : null,
             'attemptLog' => $this->attemptLog($payment, $user),
+            'frameEvents' => $this->dodoFrameEvents($payment, $user),
             'payment' => [
                 'uuid' => $payment->uuid,
                 'reference_code' => $payment->formattedReferenceCode(),
@@ -714,6 +715,28 @@ class PaymentController extends Controller
                 'expires_at' => $payment->expires_at?->toISOString(),
             ],
         ]);
+    }
+
+    /** Frame stall reports from the Dodo embed pay page (spec 0018, AC-10), admin only. */
+    private function dodoFrameEvents(Payment $payment, $user): ?array
+    {
+        if (! $user->hasRole('admin') || $payment->provider !== PaymentProvider::Dodo) {
+            return null;
+        }
+
+        return $payment->dodoPageEvents()
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get()
+            ->map(fn ($e) => [
+                'id' => $e->id,
+                'event' => $e->event,
+                'code' => $e->code,
+                'message' => $e->message,
+                'client_info' => $e->client_info,
+                'created_at' => $e->created_at?->toISOString(),
+            ])
+            ->all();
     }
 
     /**
