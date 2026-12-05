@@ -202,6 +202,7 @@ const providerReferenceLabels: Record<string, string> = {
     kurv: 'Kurv Payment ID',
     nmi: 'NMI Transaction ID',
     worldpay: 'Worldpay Payment ID',
+    dodo: 'Dodo Payment ID',
 };
 
 // Unknown providers fall back to Stripe's label, as the old inline ternary did.

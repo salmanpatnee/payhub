@@ -45,8 +45,8 @@ class ClientPaymentController extends Controller
     {
         $payment->loadMissing('brand');
 
-        // Whop, Kurv, NMI and Worldpay: a webhook or lookup that lands before the client returns sends them to Success, ahead of the guard below.
-        if (in_array($payment->provider, [PaymentProvider::Whop, PaymentProvider::Kurv, PaymentProvider::Nmi, PaymentProvider::Worldpay], true) && $payment->status === 'completed') {
+        // Whop, Kurv, NMI, Worldpay and Dodo: a webhook or lookup that lands before the client returns sends them to Success, ahead of the guard below.
+        if (in_array($payment->provider, [PaymentProvider::Whop, PaymentProvider::Kurv, PaymentProvider::Nmi, PaymentProvider::Worldpay, PaymentProvider::Dodo], true) && $payment->status === 'completed') {
             return redirect()->route('pay.success', $payment);
         }
 
@@ -77,6 +77,7 @@ class ClientPaymentController extends Controller
             PaymentProvider::Kurv => $this->showKurv($request, $payment),
             PaymentProvider::Nmi => $this->showNmi($payment),
             PaymentProvider::Worldpay => $this->showWorldpay($request, $payment),
+            PaymentProvider::Dodo => $this->showDodo($request, $payment),
             default => $this->showStripe($payment),
         };
     }
@@ -138,6 +139,46 @@ class ClientPaymentController extends Controller
             'held' => $payment->authorizenet_transaction_id !== null,
             'lockedUntil' => $payment->isCardLocked() ? $payment->card_locked_until->toIso8601String() : null,
             'policies' => $this->policyProps(),
+        ]);
+    }
+
+    /**
+     * Dodo hosted checkout (spec 0017, AC-5, AC-9). The API key, the saved checkout URL and the session id
+     * are NOT in these props: the browser only gets the URL from DodoPaymentController::checkout() after
+     * consent and a click on Pay now. The return word is display only and never decides a status.
+     */
+    private function showDodo(Request $request, Payment $payment): Response
+    {
+        $payment->loadMissing('dodoAccount');
+
+        $hasSession = $payment->dodo_session_id !== null;
+        $account = $payment->dodoAccount;
+
+        // A payment with a session always shows the waiting state, even if the account was switched off or the
+        // payment passed its own expiry, because the client may have just paid and the webhook is on its way.
+        // Without a session an inactive account or an expired payment is unavailable.
+        if (! $hasSession && ($account === null || ! $account->is_active || ($payment->expires_at !== null && $payment->expires_at->isPast()))) {
+            return Inertia::render('ClientPayment/Unavailable', [
+                'status' => $payment->status,
+                'payment' => $this->paymentProps($payment),
+                'brand' => $this->brandProps($payment->brand),
+                'provider' => $payment->provider->value,
+            ]);
+        }
+
+        $status = $request->query('status');
+        $returnStatus = is_string($status) && $status !== ''
+            ? ($status === 'succeeded' ? 'succeeded' : 'failed')
+            : null;
+
+        return Inertia::render('ClientPayment/PayDodo', [
+            'payment' => $this->paymentProps($payment),
+            'brand' => $this->brandProps($payment->brand),
+            'policies' => $this->policyProps(),
+            'hasConsent' => $payment->consents()->exists(),
+            'hasSession' => $hasSession,
+            // Display only: payment_id and email in the return query are ignored. Never changes status.
+            'returnStatus' => $returnStatus,
         ]);
     }
 
@@ -1005,7 +1046,7 @@ class ClientPaymentController extends Controller
         // The status === 'cancelled' guard below still applies regardless, and
         // the authoritative status write remains webhook-only either way.
 
-        $payment->loadMissing(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount']);
+        $payment->loadMissing(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'dodoAccount']);
 
         // CR-02 fix: block cancelled payments from showing success via crafted URLs.
         // failed is intentionally excluded: after a retry Stripe redirects before the webhook fires,

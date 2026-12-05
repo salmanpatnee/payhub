@@ -2,7 +2,7 @@
 
 ## Overview
 
-One shared table, `payment_attempts`, holds a row for each verified provider outcome (succeeded, failed, cancelled) for Stripe, Revolut, Square, Viva, Whop and Clover. Admins see it on the payment page (`attemptLog` prop, `PaymentAttemptLog.vue`). MPGS, Authorize.net, NMI, Kurv and Worldpay keep their own older attempt tables and are not part of this. Spec: `docs/specs/0016-unified-payment-attempt-log/`.
+One shared table, `payment_attempts`, holds a row for each verified provider outcome (succeeded, failed, cancelled) for Stripe, Revolut, Square, Viva, Whop, Clover and Dodo. Admins see it on the payment page (`attemptLog` prop, `PaymentAttemptLog.vue`). MPGS, Authorize.net, NMI, Kurv and Worldpay keep their own older attempt tables and are not part of this. Spec: `docs/specs/0016-unified-payment-attempt-log/`.
 
 ## Key files
 
@@ -26,6 +26,7 @@ One shared table, `payment_attempts`, holds a row for each verified provider out
 ## Gotchas
 
 - Viva's webhook is unsigned, so its row is written only after the job re fetches the transaction from Viva.
+- Dodo's row is written by `HandleDodoWebhookJob` after the signature check and before the "already completed" guard. A webhook for a soft deleted payment is still logged, through the `allow_trashed` context flag on `record()`.
 - Clover has no webhook: its row is written from `CloverChargeResolver`, the one place every Clover status is written.
 - The five older providers are untouched on purpose. Do not move them into this table without a new spec.
 

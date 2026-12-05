@@ -6,6 +6,7 @@ use App\Enums\PaymentProvider;
 use App\Models\AuthorizenetAccount;
 use App\Models\Brand;
 use App\Models\CloverAccount;
+use App\Models\DodoAccount;
 use App\Models\KurvAccount;
 use App\Models\MpgsAccount;
 use App\Models\NmiAccount;
@@ -95,6 +96,7 @@ class DashboardMetrics
             ->when($accountProvider === 'kurv', fn ($q) => $q->where('kurv_account_id', $accountId))
             ->when($accountProvider === 'nmi', fn ($q) => $q->where('nmi_account_id', $accountId))
             ->when($accountProvider === 'worldpay', fn ($q) => $q->where('worldpay_account_id', $accountId))
+            ->when($accountProvider === 'dodo', fn ($q) => $q->where('dodo_account_id', $accountId))
             ->when($this->filters['currency'] ?? null, fn ($q, $v) => $q->where('currency', $v));
     }
 
@@ -149,7 +151,7 @@ class DashboardMetrics
 
         [$provider, $id] = explode(':', $value, 2);
 
-        return in_array($provider, ['stripe', 'revolut', 'square', 'viva', 'clover', 'mpgs', 'authorizenet', 'whop', 'kurv', 'nmi', 'worldpay'], true) && ctype_digit($id)
+        return in_array($provider, ['stripe', 'revolut', 'square', 'viva', 'clover', 'mpgs', 'authorizenet', 'whop', 'kurv', 'nmi', 'worldpay', 'dodo'], true) && ctype_digit($id)
             ? [$provider, (int) $id]
             : [null, null];
     }
@@ -430,9 +432,10 @@ class DashboardMetrics
         $kurvNames = KurvAccount::query()->pluck('account_name', 'id');
         $nmiNames = NmiAccount::query()->pluck('account_name', 'id');
         $worldpayNames = WorldpayAccount::query()->pluck('account_name', 'id');
+        $dodoNames = DodoAccount::query()->pluck('account_name', 'id');
 
         return collect(array_keys($accepted + $pending))
-            ->map(function (string $key) use ($accepted, $pending, $stripeNames, $revolutNames, $squareNames, $vivaNames, $cloverNames, $mpgsNames, $authorizenetNames, $whopNames, $kurvNames, $nmiNames, $worldpayNames) {
+            ->map(function (string $key) use ($accepted, $pending, $stripeNames, $revolutNames, $squareNames, $vivaNames, $cloverNames, $mpgsNames, $authorizenetNames, $whopNames, $kurvNames, $nmiNames, $worldpayNames, $dodoNames) {
                 [$provider, $id] = explode(':', $key);
                 $id = (int) $id;
                 $name = match ($provider) {
@@ -446,6 +449,7 @@ class DashboardMetrics
                     'kurv' => $kurvNames[$id] ?? "Account #{$id}",
                     'nmi' => $nmiNames[$id] ?? "Account #{$id}",
                     'worldpay' => $worldpayNames[$id] ?? "Account #{$id}",
+                    'dodo' => $dodoNames[$id] ?? "Account #{$id}",
                     default => $stripeNames[$id] ?? "Account #{$id}",
                 };
 
@@ -472,8 +476,8 @@ class DashboardMetrics
     {
         $totals = [];
 
-        $query->selectRaw('provider, stripe_account_id, revolut_account_id, square_account_id, viva_account_id, clover_account_id, mpgs_account_id, authorizenet_account_id, whop_account_id, kurv_account_id, nmi_account_id, worldpay_account_id, currency, sum(amount) as s')
-            ->groupBy('provider', 'stripe_account_id', 'revolut_account_id', 'square_account_id', 'viva_account_id', 'clover_account_id', 'mpgs_account_id', 'authorizenet_account_id', 'whop_account_id', 'kurv_account_id', 'nmi_account_id', 'worldpay_account_id', 'currency')
+        $query->selectRaw('provider, stripe_account_id, revolut_account_id, square_account_id, viva_account_id, clover_account_id, mpgs_account_id, authorizenet_account_id, whop_account_id, kurv_account_id, nmi_account_id, worldpay_account_id, dodo_account_id, currency, sum(amount) as s')
+            ->groupBy('provider', 'stripe_account_id', 'revolut_account_id', 'square_account_id', 'viva_account_id', 'clover_account_id', 'mpgs_account_id', 'authorizenet_account_id', 'whop_account_id', 'kurv_account_id', 'nmi_account_id', 'worldpay_account_id', 'dodo_account_id', 'currency')
             ->get()
             ->each(function ($r) use (&$totals) {
                 $provider = $r->provider instanceof PaymentProvider ? $r->provider->value : (string) $r->provider;
@@ -488,6 +492,7 @@ class DashboardMetrics
                     'kurv' => $r->kurv_account_id,
                     'nmi' => $r->nmi_account_id,
                     'worldpay' => $r->worldpay_account_id,
+                    'dodo' => $r->dodo_account_id,
                     default => $r->stripe_account_id,
                 };
 
@@ -748,6 +753,13 @@ class DashboardMetrics
                 'provider' => 'worldpay',
             ]);
 
-        return $stripe->concat($revolut)->concat($square)->concat($viva)->concat($clover)->concat($mpgs)->concat($authorizenet)->concat($whop)->concat($kurv)->concat($nmi)->concat($worldpay)->values()->all();
+        $dodo = DodoAccount::query()->orderBy('account_name')->get(['id', 'account_name'])
+            ->map(fn (DodoAccount $a) => [
+                'value' => "dodo:{$a->id}",
+                'name' => $a->account_name,
+                'provider' => 'dodo',
+            ]);
+
+        return $stripe->concat($revolut)->concat($square)->concat($viva)->concat($clover)->concat($mpgs)->concat($authorizenet)->concat($whop)->concat($kurv)->concat($nmi)->concat($worldpay)->concat($dodo)->values()->all();
     }
 }

@@ -25,7 +25,8 @@ class PaymentAttemptLogger
     public function record(PaymentProvider $provider, ?Payment $payment, array $payload, array $context = []): ?PaymentAttempt
     {
         try {
-            if ($payment === null || $payment->trashed()) {
+            // A deleted payment is skipped unless the trusted caller says a late event must still be recorded (Dodo, spec 0017).
+            if ($payment === null || ($payment->trashed() && empty($context['allow_trashed']))) {
                 return null;
             }
 

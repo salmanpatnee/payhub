@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\StripeAccountController;
 use App\Http\Controllers\Admin\WorldpayAccountController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Admin\VivaAccountController;
+use App\Http\Controllers\Admin\DodoAccountController;
 use App\Http\Controllers\Admin\WhopAccountController;
 use App\Http\Controllers\AppleDomainAssociationController;
 use App\Http\Controllers\AuthorizenetPaymentController;
@@ -35,6 +36,8 @@ use App\Http\Controllers\SquareWebhookController;
 use App\Http\Controllers\StripeHealthController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Controllers\VivaWebhookController;
+use App\Http\Controllers\DodoPaymentController;
+use App\Http\Controllers\DodoWebhookController;
 use App\Http\Controllers\WhopPaymentController;
 use App\Http\Controllers\WhopWebhookController;
 use App\Http\Controllers\ZelleAccountController;
@@ -204,6 +207,29 @@ Route::middleware(['auth', 'verified', 'role:admin'])
             'whop-accounts/{whop_account}/test-connection',
             [WhopAccountController::class, 'testStoredConnection']
         )->name('whop-accounts.test-stored-connection');
+
+        Route::resource('dodo-accounts', DodoAccountController::class)
+            ->except(['show']);
+
+        Route::patch(
+            'dodo-accounts/{dodo_account}/deactivate',
+            [DodoAccountController::class, 'deactivate']
+        )->name('dodo-accounts.deactivate');
+
+        Route::patch(
+            'dodo-accounts/{dodo_account}/activate',
+            [DodoAccountController::class, 'activate']
+        )->name('dodo-accounts.activate');
+
+        Route::post(
+            'dodo-accounts/test-connection',
+            [DodoAccountController::class, 'testKeyConnection']
+        )->name('dodo-accounts.test-connection');
+
+        Route::post(
+            'dodo-accounts/{dodo_account}/test-connection',
+            [DodoAccountController::class, 'testStoredConnection']
+        )->name('dodo-accounts.test-stored-connection');
 
         Route::resource('nmi-accounts', NmiAccountController::class)
             ->except(['show']);
@@ -492,6 +518,16 @@ Route::get('/pay/{payment}/kurv/status', [KurvPaymentController::class, 'status'
     ->name('pay.kurv.status')
     ->middleware('throttle:60,1');
 
+// Dodo hosted checkout pay thread (spec 0017), public (scoped by the payment UUID). The limiter keys use the
+// raw route string because throttle runs before route model binding. Status also reads a soft deleted payment.
+Route::post('/pay/{payment}/dodo/checkout', [DodoPaymentController::class, 'checkout'])
+    ->name('pay.dodo.checkout')
+    ->middleware('throttle:dodo-checkout');
+Route::get('/pay/{payment}/dodo/status', [DodoPaymentController::class, 'status'])
+    ->name('pay.dodo.status')
+    ->middleware('throttle:60,1')
+    ->withTrashed();
+
 // Webhook routes — public, no auth middleware, no CSRF (SEC-03)
 // {stripeAccount} resolves by integer id (implicit model binding — StripeAccount has no getRouteKeyName() override)
 Route::post('/webhook/stripe/{stripeAccount}', [StripeWebhookController::class, 'handle'])
@@ -531,6 +567,11 @@ Route::post('/webhook/worldpay/{worldpayAccount}', [WorldpayWebhookController::c
 // {whopAccount} resolves by integer id. Standard Webhooks signature, verified in the controller (spec 0009, AC-9).
 Route::post('/webhook/whop/{whopAccount}', [WhopWebhookController::class, 'handle'])
     ->name('webhook.whop')
+    ->middleware('throttle:120,1');
+
+// {dodoAccount} resolves by integer id. Standard Webhooks signature, verified in the controller (spec 0017, AC-11).
+Route::post('/webhook/dodo/{dodoAccount}', [DodoWebhookController::class, 'handle'])
+    ->name('webhook.dodo')
     ->middleware('throttle:120,1');
 
 // Apple Pay domain verification file for this site's Apple Pay provider (services.apple_pay.provider).

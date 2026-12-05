@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\PaymentAttempts\Extractors\CloverAttemptExtractor;
+use App\Services\PaymentAttempts\Extractors\DodoAttemptExtractor;
 use App\Services\PaymentAttempts\Extractors\RevolutAttemptExtractor;
 use App\Services\PaymentAttempts\Extractors\SquareAttemptExtractor;
 use App\Services\PaymentAttempts\Extractors\StripeAttemptExtractor;
@@ -20,6 +21,7 @@ return [
         'viva' => VivaAttemptExtractor::class,
         'whop' => WhopAttemptExtractor::class,
         'clover' => CloverAttemptExtractor::class,
+        'dodo' => DodoAttemptExtractor::class,
     ],
 
     'limits' => [

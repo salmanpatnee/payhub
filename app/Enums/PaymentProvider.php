@@ -15,6 +15,7 @@ enum PaymentProvider: string
     case Kurv = 'kurv';
     case Nmi = 'nmi';
     case Worldpay = 'worldpay';
+    case Dodo = 'dodo';
 
     public function label(): string
     {
@@ -30,6 +31,7 @@ enum PaymentProvider: string
             self::Kurv => 'Kurv',
             self::Nmi => 'NMI',
             self::Worldpay => 'Worldpay',
+            self::Dodo => 'Dodo',
         };
     }
 }
