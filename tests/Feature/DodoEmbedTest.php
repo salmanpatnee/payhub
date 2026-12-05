@@ -169,6 +169,8 @@ it('adds the Dodo hosts to the CSP of an embed account only', function () { // A
     $stripeCsp = $this->get("/pay/{$stripe->uuid}")->headers->get('Content-Security-Policy');
 
     expect($embedCsp)->toContain('https://test.checkout.dodopayments.com')
+        // Dodo's wallet SDK script, blocked on the first staging run (2026-12-05).
+        ->and($embedCsp)->toContain('https://sdk-v2.custom.hs.dodopayments.com')
         ->and($redirectCsp)->not->toContain('dodopayments.com')
         ->and($stripeCsp)->not->toContain('dodopayments.com');
 });
