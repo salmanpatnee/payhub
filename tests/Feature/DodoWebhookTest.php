@@ -332,3 +332,54 @@ it('runs HandleDodoWebhookJob without a request', function () {
 
     expect($payment->fresh()->status)->toBe('completed');
 });
+
+// covers: AC-12, AC-15. The body below is a real payment.succeeded captured from staging on 2026-12-05
+// (email, card and invoice details removed). It pins the field names the code reads.
+it('completes a payment from a real Dodo payment.succeeded body', function () {
+    fakeDodoSentry();
+    [$account, $payment] = dodoPayment(['amount' => 10000, 'currency' => 'gbp']);
+
+    $body = json_encode([
+        'business_id' => 'bus_test',
+        'type' => 'payment.succeeded',
+        'timestamp' => '2026-12-05T07:33:58.313117Z',
+        'data' => [
+            'payload_type' => 'Payment',
+            'payment_id' => 'pay_0NtPXZo1ShTcE7GKYANh0',
+            'checkout_session_id' => 'cks_0NtPXXCq4QAXTbci2FfIY',
+            'created_at' => '2026-12-05T07:33:48.837435Z',
+            'updated_at' => '2026-12-05T07:33:58.328652Z',
+            'currency' => 'GBP',
+            'total_amount' => 10000,
+            'settlement_amount' => 10000,
+            'tax' => 0,
+            'status' => 'succeeded',
+            'error_code' => null,
+            'metadata' => ['payhub_payment_uuid' => $payment->uuid, 'payhub_reference' => 'DODO-001187'],
+            'product_cart' => [['product_id' => 'pdt_0NtLoSinOs4bR6hnApa0C', 'quantity' => 1]],
+        ],
+    ]);
+
+    dodoPost($account, $body)->assertOk();
+
+    $payment->refresh();
+    expect($payment->status)->toBe('completed')
+        ->and($payment->dodo_payment_id)->toBe('pay_0NtPXZo1ShTcE7GKYANh0')
+        // The paid time is the event time, not data.created_at (which is when the payment was made, 10 seconds earlier).
+        ->and($payment->paid_at->utc()->format('Y-m-d H:i:s'))->toBe('2026-12-05 07:33:58');
+});
+
+it('finds the payment by checkout_session_id when the real body has no metadata', function () {
+    fakeDodoSentry();
+    [$account, $payment] = dodoPayment(['amount' => 10000, 'currency' => 'gbp', 'dodo_session_id' => 'cks_0NtPXXCq4QAXTbci2FfIY']);
+
+    $body = json_encode([
+        'type' => 'payment.succeeded',
+        'timestamp' => '2026-12-05T07:33:58.313117Z',
+        'data' => ['payment_id' => 'pay_x', 'checkout_session_id' => 'cks_0NtPXXCq4QAXTbci2FfIY', 'currency' => 'GBP', 'total_amount' => 10000, 'metadata' => []],
+    ]);
+
+    dodoPost($account, $body)->assertOk();
+
+    expect($payment->fresh()->status)->toBe('completed');
+});

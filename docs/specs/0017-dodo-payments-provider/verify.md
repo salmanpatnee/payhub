@@ -12,9 +12,9 @@ _Steps derived from spec 0017 acceptance criteria. `/check verify` runs these; `
 - [ ] New payment: amount 0.49 USD or 0.29 GBP → refused; 50,000.01 → refused → AC-3
 - [ ] Client: open the pay link → brand layout, consent box, amount, Pay now; no card fields → AC-5
 - [ ] Client: Pay now with consent → browser goes to Dodo's hosted page with email and country filled in → AC-5, AC-6
-- [ ] Client: pay with `4242424242424242` on the sandbox page → return to PayHub shows "We are confirming your payment" then the Success page → AC-9, AC-10
+- [x] Client: pay with `4242424242424242` on the sandbox page → return to PayHub shows "We are confirming your payment" then the Success page → AC-9, AC-10 (staging, 2026-12-05, reported by you)
 - [ ] Client: cancel on Dodo's page and return → "Your payment was not completed. Please try again." and Pay now still works → AC-9
-- [ ] Client: decline card `4000000000000002` → payment stays pending, admin payment page shows a failed attempt row → AC-13
+- [x] Client: decline card `4000000000000002` → payment stays pending, admin payment page shows a failed attempt row → AC-13 (staging, 2026-12-05)
 - [ ] Admin: payment page, CSV export, dashboard filter and "Accounts Today" all show the Dodo account and payment id → AC-4
 - [ ] Admin: edit amount, currency, account or brand of a payment that already has a session → refused → AC-8
 - [ ] Admin: delete a payment whose session is still live → refused → AC-8
@@ -28,13 +28,13 @@ _Steps derived from spec 0017 acceptance criteria. `/check verify` runs these; `
 - [ ] Pay an amount that Dodo reports differently (tax exclusive product) → payment stays `pending`, Sentry event tagged `payment.provider=dodo` → AC-12
 
 ## Staging check, Open questions (AC-15)
-- [ ] Real `payment.succeeded` body: field names for payment id, `total_amount`, currency, `metadata`; metadata copied from the session → fix `DodoWebhookPayload` if different
+- [x] Real `payment.succeeded` body (staging, 2026-12-05: all names match, `total_amount` 10000 int, `currency` "GBP", `metadata` copied from the session, `checkout_session_id` present): field names for payment id, `total_amount`, currency, `metadata`; metadata copied from the session → fix `DodoWebhookPayload` if different
 - [ ] Do retried or replayed webhooks carry a fresh `webhook-timestamp`? If not, widen `webhook_tolerance_seconds`
-- [x] After a declined payment, can the client retry on the same session link? No (staging, 2026-12-05): Dodo shows "Payment Failed" and returns to the failed URL, so checkout now replaces a session whose payment failed. Still to check: does a later success on the new session send `payment.succeeded`?
+- [x] After a declined payment, can the client retry on the same session link? No (staging, 2026-12-05): Dodo shows "Payment Failed" and returns to the failed URL, so checkout now replaces a session whose payment failed. A later success on the new session does send `payment.succeeded` (Dodo delivery log, 2026-12-05: `payment.failed` 07:33:11, then `payment.succeeded` 07:33:58).
 - [ ] Does `GET /checkouts/{id}` return `payment_status` for a processing payment, and with which values? (`DodoSessionGuard` treats `succeeded` and `processing` as in flight, `null`, `failed`, `cancelled`, `requires_payment_method` as free, everything else as unknown and fails closed)
-- [ ] Do Apple Pay and Google Pay show with `allowed_payment_method_types` set, and does 3DS complete and return?
+- [x] 3DS (staging, 2026-12-05, with 3D Secure on in Dodo settings: the Visa and Mastercard test cards both completed and returned to Success, reported by you). Still to check: do Apple Pay and Google Pay show with `allowed_payment_method_types` set?
 - [ ] Does the checkout reply carry an expiry field (`expires_at` is read if present)?
-- [ ] Values Dodo puts in the `status` return query, and the name of the event's paid time field (`created_at`, then `timestamp`, is read today)
+- [ ] Values Dodo puts in the `status` return query (seen: `failed`), and the name of the event's paid time field (none in the body: `data.created_at` is 10 s before the paid time, so the code uses top level `timestamp`; fine) (`created_at`, then `timestamp`, is read today)
 - [ ] Tax outside the US on live: does a tax inclusive Pay What You Want product keep `total_amount` equal to the sent amount?
 - [ ] Ask Dodo in writing: acceptance for the agency's use, SAQ type for redirect, GBP and non US card fees, statement descriptor
 
