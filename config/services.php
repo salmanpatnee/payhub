@@ -94,6 +94,22 @@ return [
         'timeout' => 15,
         'ip_cap_per_hour' => 30,
         'allowed_payment_methods' => ['credit', 'debit', 'apple_pay', 'google_pay'],
+        // Embed mode (spec 0018, AC-3): no apple_pay, because this deployment does not serve Dodo's domain file.
+        'embed_payment_methods' => ['credit', 'debit', 'google_pay'],
+        // CSP hosts for the embed, added only on the pay page of an embed account (AC-11). A starting set from
+        // Dodo's checkout hosts; the staging probe (AC-13) confirms or widens it.
+        'embed_hosts' => [
+            'test_mode' => [
+                'script' => ['https://test.checkout.dodopayments.com'],
+                'frame' => ['https://test.checkout.dodopayments.com', 'https://pay.google.com'],
+                'connect' => ['https://test.checkout.dodopayments.com', 'https://test.dodopayments.com'],
+            ],
+            'live_mode' => [
+                'script' => ['https://checkout.dodopayments.com'],
+                'frame' => ['https://checkout.dodopayments.com', 'https://pay.google.com'],
+                'connect' => ['https://checkout.dodopayments.com', 'https://live.dodopayments.com'],
+            ],
+        ],
         // Smallest and largest payment PayHub accepts, in minor units. Dodo sets no maximum, PayHub does.
         'minimums' => ['usd' => 50, 'gbp' => 30],
         'maximums' => ['usd' => 5000000, 'gbp' => 5000000],

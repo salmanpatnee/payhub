@@ -27,6 +27,7 @@ type DodoAccountProp = {
     id: number;
     account_name: string;
     environment: string;
+    checkout_mode: string;
     product_id_usd: string | null;
     product_id_gbp: string | null;
     has_api_key: boolean;
@@ -51,6 +52,7 @@ const form = useForm({
     _method: 'PUT',
     account_name: props.dodoAccount.account_name,
     environment: props.dodoAccount.environment,
+    checkout_mode: props.dodoAccount.checkout_mode,
     product_id_usd: props.dodoAccount.product_id_usd ?? '',
     product_id_gbp: props.dodoAccount.product_id_gbp ?? '',
     api_key: '',
@@ -196,6 +198,23 @@ function submit() {
                             <option value="live_mode">Live mode</option>
                         </select>
                         <InputError :message="form.errors.environment" />
+                    </div>
+
+                    <div class="grid gap-2">
+                        <Label for="checkout_mode">Checkout mode</Label>
+                        <select
+                            id="checkout_mode"
+                            v-model="form.checkout_mode"
+                            class="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
+                        >
+                            <option value="redirect">
+                                Redirect (send the client to Dodo's page)
+                            </option>
+                            <option value="embed">
+                                Embed (Dodo's form inside the pay page, no Apple Pay)
+                            </option>
+                        </select>
+                        <InputError :message="form.errors.checkout_mode" />
                     </div>
 
                     <div class="grid gap-2">

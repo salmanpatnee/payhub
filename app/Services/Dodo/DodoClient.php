@@ -37,13 +37,14 @@ class DodoClient
         ?string $country,
         string $returnUrl,
         array $metadata,
+        bool $embed = false,
     ): array {
         $body = [
             'product_cart' => [['product_id' => $productId, 'quantity' => 1, 'amount' => $amountCents]],
             'billing_currency' => strtoupper($currency),
             'customer' => array_filter(['email' => $email, 'name' => $name], fn ($v) => $v !== null && $v !== ''),
             'minimal_address' => true,
-            'allowed_payment_method_types' => array_values((array) config('services.dodo.allowed_payment_methods', [])),
+            'allowed_payment_method_types' => array_values((array) config($embed ? 'services.dodo.embed_payment_methods' : 'services.dodo.allowed_payment_methods', [])),
             'return_url' => $returnUrl,
             'metadata' => $metadata,
         ];

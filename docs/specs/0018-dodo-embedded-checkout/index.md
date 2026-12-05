@@ -1,7 +1,7 @@
 # 0018. Dodo inline (embedded) checkout as an optional mode per Dodo account
 
 **Date**: 2026-12-05
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

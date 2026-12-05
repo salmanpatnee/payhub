@@ -527,6 +527,10 @@ Route::get('/pay/{payment}/dodo/status', [DodoPaymentController::class, 'status'
     ->name('pay.dodo.status')
     ->middleware('throttle:60,1')
     ->withTrashed();
+// Frame stall reports from the embed pay page (spec 0018, AC-9): diagnostic rows only.
+Route::post('/pay/{payment}/dodo/event', [DodoPaymentController::class, 'event'])
+    ->name('pay.dodo.event')
+    ->middleware('throttle:dodo-event');
 
 // Webhook routes — public, no auth middleware, no CSRF (SEC-03)
 // {stripeAccount} resolves by integer id (implicit model binding — StripeAccount has no getRouteKeyName() override)

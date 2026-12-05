@@ -62,6 +62,7 @@ class DodoAccountController extends Controller
                 'account_name' => $dodoAccount->account_name,
                 'prefix' => $dodoAccount->prefix,
                 'environment' => $dodoAccount->environment,
+                'checkout_mode' => $dodoAccount->checkout_mode,
                 'product_id_usd' => $dodoAccount->product_id_usd,
                 'product_id_gbp' => $dodoAccount->product_id_gbp,
                 'is_active' => $dodoAccount->is_active,

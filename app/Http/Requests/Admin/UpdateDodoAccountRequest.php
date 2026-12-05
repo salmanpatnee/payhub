@@ -22,6 +22,7 @@ class UpdateDodoAccountRequest extends FormRequest
             'account_name' => ['required', 'string', 'max:255'],
             'prefix' => ['nullable', 'string', 'max:10', 'regex:/^[A-Z0-9]+$/'],
             'environment' => ['required', Rule::in(['test_mode', 'live_mode'])],
+            'checkout_mode' => ['sometimes', Rule::in(['redirect', 'embed'])],
             // Blank = keep the stored value.
             'api_key' => ['nullable', 'string', 'max:512'],
             'webhook_secret' => ['nullable', 'string', 'max:512'],
