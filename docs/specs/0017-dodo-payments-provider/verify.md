@@ -30,7 +30,7 @@ _Steps derived from spec 0017 acceptance criteria. `/check verify` runs these; `
 ## Staging check, Open questions (AC-15)
 - [ ] Real `payment.succeeded` body: field names for payment id, `total_amount`, currency, `metadata`; metadata copied from the session → fix `DodoWebhookPayload` if different
 - [ ] Do retried or replayed webhooks carry a fresh `webhook-timestamp`? If not, widen `webhook_tolerance_seconds`
-- [ ] After a declined payment, can the client retry on the same session link, and does a later success still send `payment.succeeded`?
+- [x] After a declined payment, can the client retry on the same session link? No (staging, 2026-12-05): Dodo shows "Payment Failed" and returns to the failed URL, so checkout now replaces a session whose payment failed. Still to check: does a later success on the new session send `payment.succeeded`?
 - [ ] Does `GET /checkouts/{id}` return `payment_status` for a processing payment, and with which values? (`DodoSessionGuard` treats `succeeded` and `processing` as in flight, `null`, `failed`, `cancelled`, `requires_payment_method` as free, everything else as unknown and fails closed)
 - [ ] Do Apple Pay and Google Pay show with `allowed_payment_method_types` set, and does 3DS complete and return?
 - [ ] Does the checkout reply carry an expiry field (`expires_at` is read if present)?

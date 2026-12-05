@@ -29,10 +29,6 @@ class DodoPaymentController extends Controller
             return $this->unprocessable();
         }
 
-        if ($guard->isLive($payment)) {
-            return response()->json(['url' => $payment->dodo_checkout_url]);
-        }
-
         $lock = Cache::lock('dodo:checkout:'.$payment->id, (int) config('services.dodo.lock_seconds', 60));
 
         try {
@@ -50,7 +46,19 @@ class DodoPaymentController extends Controller
             }
 
             if ($guard->isLive($payment)) {
-                return response()->json(['url' => $payment->dodo_checkout_url]);
+                // Reuse the saved link, unless a payment already failed on it (Dodo then shows "Payment Failed"
+                // and will not take a new try on that session) or one is in flight.
+                $outcome = $guard->liveSessionOutcome($payment);
+
+                if ($outcome === 'waiting') {
+                    return response()->json(['state' => 'waiting']);
+                }
+
+                if ($outcome === 'reuse') {
+                    return response()->json(['url' => $payment->dodo_checkout_url]);
+                }
+
+                return $this->createSession($payment);
             }
 
             if ($payment->dodo_session_id !== null) {
