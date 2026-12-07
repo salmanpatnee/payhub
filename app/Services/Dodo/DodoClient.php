@@ -46,6 +46,8 @@ class DodoClient
             'minimal_address' => true,
             'allowed_payment_method_types' => array_values((array) config($embed ? 'services.dodo.embed_payment_methods' : 'services.dodo.allowed_payment_methods', [])),
             'return_url' => $returnUrl,
+            // Skip Dodo's own "Payment Successful" screen and go straight to return_url (redirect and embed).
+            'feature_flags' => ['redirect_immediately' => true],
             'metadata' => $metadata,
         ];
 

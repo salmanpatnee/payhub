@@ -67,6 +67,7 @@ it('creates a session from the server side record and saves it', function () {
             && $body['minimal_address'] === true
             && $body['allowed_payment_method_types'] === ['credit', 'debit', 'apple_pay', 'google_pay']
             && $body['return_url'] === route('pay.show', $payment)
+            && $body['feature_flags'] === ['redirect_immediately' => true]
             && $body['metadata'] === ['payhub_payment_uuid' => $payment->uuid, 'payhub_reference' => $payment->formattedReferenceCode()]
             && ! array_key_exists('zipcode', $body['billing_address']);
     });
