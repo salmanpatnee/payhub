@@ -14,6 +14,7 @@ _Steps derived from spec 0018 acceptance criteria. `/check verify` runs these; `
 - [ ] Embed page, untick the consent box on a page where nothing mounted yet → no frame and the fixed consent message shows. → AC-4
 - [ ] Pay with a test card in the frame → polling starts when Pay is clicked; after the webhook the page goes to the Success page. → AC-7
 - [ ] After a paid return, check where Dodo loads `return_url` (top window or inside the frame). If inside the frame, the frame shows only "Payment received, confirming" and the top page still reaches Success. → AC-12
+- [ ] Pay with a test card on a NEW payment (redirect account and embed account) → Dodo's "Payment Successful" screen does not show (`redirect_immediately`); the page lands on the return URL and ends on Success. If the embed frame still shows Dodo's screen, record it. → AC-7, AC-12
 - [ ] Pay with a declined test card → fixed message and "Try again"; Try again mounts a fresh frame (a new session if the old one failed). Record whether the same session allows a retry. → AC-8, AC-13
 - [ ] Block Dodo's script host (or throttle the network) so the frame is not ready in 15 seconds → the frame is removed, a fixed message and "Pay on Dodo's page instead" show; the button goes to the saved https checkout URL. → AC-8
 - [ ] Let a session expire → fixed message and Try again. → AC-8
