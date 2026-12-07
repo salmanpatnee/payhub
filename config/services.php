@@ -100,15 +100,18 @@ return [
         // Dodo's checkout hosts. sdk-v2.custom.hs.dodopayments.com (Dodo's wallet SDK script) was added after
         // the first staging run (2026-12-05); the live list is the same guess until a live run confirms it.
         'embed_hosts' => [
+            // Wallet SDK hosts come from the SDK's own table (dodopayments-checkout 2.2.0): test uses
+            // sdk-v2.custom.hs / api.custom.hs, live uses sdk-v2.hs / api.hs. The live wallet script host was
+            // blocked on production on 2026-12-08 and added here.
             'test_mode' => [
                 'script' => ['https://test.checkout.dodopayments.com', 'https://sdk-v2.custom.hs.dodopayments.com', 'https://pay.google.com'],
-                'frame' => ['https://test.checkout.dodopayments.com', 'https://pay.google.com'],
-                'connect' => ['https://test.checkout.dodopayments.com', 'https://test.dodopayments.com', 'https://sdk-v2.custom.hs.dodopayments.com'],
+                'frame' => ['https://test.checkout.dodopayments.com', 'https://sdk-v2.custom.hs.dodopayments.com', 'https://pay.google.com'],
+                'connect' => ['https://test.checkout.dodopayments.com', 'https://test.dodopayments.com', 'https://sdk-v2.custom.hs.dodopayments.com', 'https://api.custom.hs.dodopayments.com'],
             ],
             'live_mode' => [
-                'script' => ['https://checkout.dodopayments.com', 'https://sdk-v2.custom.hs.dodopayments.com', 'https://pay.google.com'],
-                'frame' => ['https://checkout.dodopayments.com', 'https://pay.google.com'],
-                'connect' => ['https://checkout.dodopayments.com', 'https://live.dodopayments.com', 'https://sdk-v2.custom.hs.dodopayments.com'],
+                'script' => ['https://checkout.dodopayments.com', 'https://sdk-v2.hs.dodopayments.com', 'https://pay.google.com'],
+                'frame' => ['https://checkout.dodopayments.com', 'https://sdk-v2.hs.dodopayments.com', 'https://pay.google.com'],
+                'connect' => ['https://checkout.dodopayments.com', 'https://live.dodopayments.com', 'https://sdk-v2.hs.dodopayments.com', 'https://api.hs.dodopayments.com'],
             ],
         ],
         // Smallest and largest payment PayHub accepts, in minor units. Dodo sets no maximum, PayHub does.
