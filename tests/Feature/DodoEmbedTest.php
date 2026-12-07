@@ -175,6 +175,19 @@ it('adds the Dodo hosts to the CSP of an embed account only', function () { // A
         ->and($stripeCsp)->not->toContain('dodopayments.com');
 });
 
+it('uses the live Dodo hosts for a live mode embed account and not the test ones', function () { // AC-11
+    $live = embedPayment('embed', ['environment' => 'live_mode']);
+
+    $csp = $this->get("/pay/{$live->uuid}")->headers->get('Content-Security-Policy');
+
+    // Dodo's wallet SDK script host for live, blocked on production (2026-12-08).
+    expect($csp)->toContain('https://sdk-v2.hs.dodopayments.com')
+        ->and($csp)->toContain('https://api.hs.dodopayments.com')
+        ->and($csp)->toContain('https://checkout.dodopayments.com')
+        ->and($csp)->not->toContain('sdk-v2.custom.hs.dodopayments.com')
+        ->and($csp)->not->toContain('test.checkout.dodopayments.com');
+});
+
 it('lets an admin set and change the checkout mode, and refuses a bad value', function () { // AC-1
     $admin = embedAdmin();
     $account = DodoAccount::factory()->create();
