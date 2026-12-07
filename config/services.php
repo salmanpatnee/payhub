@@ -78,6 +78,44 @@ return [
         ],
     ],
 
+    'dodo' => [
+        // Constants per environment, not secrets (spec 0017, AC-14). The API key and webhook secret live
+        // encrypted on dodo_accounts. Names and values below are confirmed at the staging check (AC-15).
+        'hosts' => [
+            'test_mode' => 'https://test.dodopayments.com',
+            'live_mode' => 'https://live.dodopayments.com',
+        ],
+        'webhook_tolerance_seconds' => 300,
+        'session_ttl_hours' => 24,
+        'session_grace_seconds' => 600,
+        // Longer than one guard read plus one create call (two 15 second timeouts and their connects).
+        'lock_seconds' => 60,
+        'connect_timeout' => 5,
+        'timeout' => 15,
+        'ip_cap_per_hour' => 30,
+        'allowed_payment_methods' => ['credit', 'debit', 'apple_pay', 'google_pay'],
+        // Embed mode (spec 0018, AC-3): no apple_pay, because this deployment does not serve Dodo's domain file.
+        'embed_payment_methods' => ['credit', 'debit', 'google_pay'],
+        // CSP hosts for the embed, added only on the pay page of an embed account (AC-11). A starting set from
+        // Dodo's checkout hosts. sdk-v2.custom.hs.dodopayments.com (Dodo's wallet SDK script) was added after
+        // the first staging run (2026-12-05); the live list is the same guess until a live run confirms it.
+        'embed_hosts' => [
+            'test_mode' => [
+                'script' => ['https://test.checkout.dodopayments.com', 'https://sdk-v2.custom.hs.dodopayments.com', 'https://pay.google.com'],
+                'frame' => ['https://test.checkout.dodopayments.com', 'https://pay.google.com'],
+                'connect' => ['https://test.checkout.dodopayments.com', 'https://test.dodopayments.com', 'https://sdk-v2.custom.hs.dodopayments.com'],
+            ],
+            'live_mode' => [
+                'script' => ['https://checkout.dodopayments.com', 'https://sdk-v2.custom.hs.dodopayments.com', 'https://pay.google.com'],
+                'frame' => ['https://checkout.dodopayments.com', 'https://pay.google.com'],
+                'connect' => ['https://checkout.dodopayments.com', 'https://live.dodopayments.com', 'https://sdk-v2.custom.hs.dodopayments.com'],
+            ],
+        ],
+        // Smallest and largest payment PayHub accepts, in minor units. Dodo sets no maximum, PayHub does.
+        'minimums' => ['usd' => 50, 'gbp' => 30],
+        'maximums' => ['usd' => 5000000, 'gbp' => 5000000],
+    ],
+
     'whop' => [
         // Constants, not secrets. API key and webhook secret live encrypted per account
         // on whop_accounts. Hosts are placeholders until the step 0 sandbox check (spec 0009, AC-13/AC-14).

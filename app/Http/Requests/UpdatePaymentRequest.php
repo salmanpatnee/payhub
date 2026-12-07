@@ -48,7 +48,7 @@ class UpdatePaymentRequest extends FormRequest
             // Non-agents pick the account explicitly, which implies the provider.
             // Agents are routed server-side by currency (see agentAccountData()) so
             // neither field is required from them.
-            'provider' => [Rule::requiredIf(! $isAgent), 'nullable', 'string', 'in:stripe,revolut,square,viva,clover,mpgs,authorizenet,whop,kurv,nmi,worldpay'],
+            'provider' => [Rule::requiredIf(! $isAgent), 'nullable', 'string', 'in:stripe,revolut,square,viva,clover,mpgs,authorizenet,whop,kurv,nmi,worldpay,dodo'],
             'account_id' => [
                 Rule::requiredIf(! $isAgent),
                 'nullable',
@@ -97,9 +97,17 @@ class UpdatePaymentRequest extends FormRequest
                     });
                 },
             ],
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:999999.99'],
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:999999.99',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $message = $this->dodoLimitFailure($value);
+
+                    if ($message !== null) {
+                        $fail($message);
+                    }
+                },
+            ],
             'client_name' => ['nullable', 'string', 'max:255'],
-            'client_email' => [Rule::requiredIf(fn () => $this->resolvesToWhop() || $this->resolvesToKurv()), 'nullable', 'email', 'regex:/@[^@\s]+\.[^@\s]{2,}$/', 'max:255'],
+            'client_email' => [Rule::requiredIf(fn () => $this->resolvesToWhop() || $this->resolvesToKurv() || $this->resolvesToDodo()), 'nullable', 'email', 'regex:/@[^@\s]+\.[^@\s]{2,}$/', 'max:255'],
             'country' => ['nullable', 'string', Rule::in(array_keys(Countries::all()))],
             'service' => ['nullable', 'string', 'max:255'],
             'package' => ['nullable', 'string',
@@ -113,9 +121,11 @@ class UpdatePaymentRequest extends FormRequest
         return [
             'client_email.email' => 'Enter a full email address, for example name@gmail.com.',
             'client_email.regex' => 'Enter a full email address, for example name@gmail.com.',
-            'client_email.required' => $this->resolvesToKurv()
-                ? 'Client email is required for Kurv payments.'
-                : 'Client email is required for Whop payments.',
+            'client_email.required' => match (true) {
+                $this->resolvesToKurv() => 'Client email is required for Kurv payments.',
+                $this->resolvesToDodo() => 'Client email is required for Dodo payments.',
+                default => 'Client email is required for Whop payments.',
+            },
         ];
     }
 
@@ -142,6 +152,8 @@ class UpdatePaymentRequest extends FormRequest
                 $payment->provider === PaymentProvider::Nmi && $payment->nmi_first_attempt_at !== null => ['nmi', 'nmi_account_id'],
                 // Worldpay (spec 0014, AC-7): locked for good from the first hosted page.
                 $payment->provider === PaymentProvider::Worldpay && $payment->worldpay_charge_started_at !== null => ['worldpay', 'worldpay_account_id'],
+                // Dodo (spec 0017, AC-8): locked for good from the first checkout session.
+                $payment->provider === PaymentProvider::Dodo && $payment->dodo_session_id !== null => ['dodo', 'dodo_account_id'],
                 default => [null, null],
             };
 
@@ -149,7 +161,7 @@ class UpdatePaymentRequest extends FormRequest
                 return;
             }
 
-            $brandChanged = in_array($provider, ['whop', 'kurv', 'nmi', 'worldpay'], true) && $this->input('brand_id') !== null
+            $brandChanged = in_array($provider, ['whop', 'kurv', 'nmi', 'worldpay', 'dodo'], true) && $this->input('brand_id') !== null
                 && (int) $this->input('brand_id') !== $payment->brand_id;
 
             $changed = $brandChanged || (int) round(((float) $this->input('amount')) * 100) !== $payment->amount
@@ -203,6 +215,7 @@ class UpdatePaymentRequest extends FormRequest
         $data['kurv_account_id'] = $provider === 'kurv' ? $accountId : null;
         $data['nmi_account_id'] = $provider === 'nmi' ? $accountId : null;
         $data['worldpay_account_id'] = $provider === 'worldpay' ? $accountId : null;
+        $data['dodo_account_id'] = $provider === 'dodo' ? $accountId : null;
 
         return $data;
     }

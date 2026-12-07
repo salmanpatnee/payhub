@@ -10,6 +10,7 @@ use App\Http\Requests\UpdatePaymentRequest;
 use App\Models\AuthorizenetAccount;
 use App\Models\Brand;
 use App\Models\CloverAccount;
+use App\Models\DodoAccount;
 use App\Models\KurvAccount;
 use App\Models\MpgsAccount;
 use App\Models\NmiAccount;
@@ -25,6 +26,7 @@ use App\Models\User;
 use App\Models\VivaAccount;
 use App\Models\WhopAccount;
 use App\Services\CardLock\CardLockGuard;
+use App\Services\Dodo\DodoSessionGuard;
 use App\Support\Countries;
 use App\Support\ProviderAccountTable;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,6 +34,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -95,7 +98,7 @@ class PaymentController extends Controller
     {
         $canViewAll = $user->hasRole('admin') || $user->hasRole('account');
 
-        $query = Payment::with(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'nmiAccount', 'worldpayAccount', 'user', 'relationshipManager'])
+        $query = Payment::with(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'nmiAccount', 'worldpayAccount', 'dodoAccount', 'user', 'relationshipManager'])
             ->orderByDesc('created_at');
 
         if (! $canViewAll) {
@@ -332,7 +335,11 @@ class PaymentController extends Controller
         $worldpay = WorldpayAccount::where('is_active', true)->orderBy('account_name')->get(['id', 'account_name'])
             ->map(fn (WorldpayAccount $a) => ['id' => $a->id, 'account_name' => $a->account_name, 'provider' => 'worldpay', 'currency' => 'gbp']);
 
-        return $stripe->concat($revolut)->concat($square)->concat($viva)->concat($clover)->concat($mpgs)->concat($authorizenet)->concat($whop)->concat($kurv)->concat($nmi)->concat($worldpay)->values();
+        // Dodo has no account currency: its USD and GBP product ids are checked when the payment is saved (spec 0017, AC-3).
+        $dodo = DodoAccount::where('is_active', true)->orderBy('account_name')->get(['id', 'account_name'])
+            ->map(fn (DodoAccount $a) => ['id' => $a->id, 'account_name' => $a->account_name, 'provider' => 'dodo']);
+
+        return $stripe->concat($revolut)->concat($square)->concat($viva)->concat($clover)->concat($mpgs)->concat($authorizenet)->concat($whop)->concat($kurv)->concat($nmi)->concat($worldpay)->concat($dodo)->values();
     }
 
     /**
@@ -348,7 +355,7 @@ class PaymentController extends Controller
      * whichever branch happens to be last — see CLAUDE.md's warning about the
      * two Square CSV export bugs caused by exactly this pattern.
      *
-     * @return array{provider: string, stripe_account_id: ?int, revolut_account_id: ?int, square_account_id: ?int, viva_account_id: ?int, clover_account_id: ?int, mpgs_account_id: ?int, authorizenet_account_id: ?int, whop_account_id: ?int, kurv_account_id: ?int, nmi_account_id: ?int, worldpay_account_id: ?int}|null
+     * @return array{provider: string, stripe_account_id: ?int, revolut_account_id: ?int, square_account_id: ?int, viva_account_id: ?int, clover_account_id: ?int, mpgs_account_id: ?int, authorizenet_account_id: ?int, whop_account_id: ?int, kurv_account_id: ?int, nmi_account_id: ?int, worldpay_account_id: ?int, dodo_account_id: ?int}|null
      */
     private function agentAccountData(User $user, string $currency): ?array
     {
@@ -379,6 +386,7 @@ class PaymentController extends Controller
             'kurv_account_id' => $provider === 'kurv' ? $account->account_id : null,
             'nmi_account_id' => $provider === 'nmi' ? $account->account_id : null,
             'worldpay_account_id' => $provider === 'worldpay' ? $account->account_id : null,
+            'dodo_account_id' => $provider === 'dodo' ? $account->account_id : null,
         ];
     }
 
@@ -447,7 +455,7 @@ class PaymentController extends Controller
                 'uuid' => $payment->uuid,
                 'brand_id' => $payment->brand_id,
                 'provider' => $payment->provider->value,
-                'account_id' => $payment->stripe_account_id ?? $payment->revolut_account_id ?? $payment->square_account_id ?? $payment->viva_account_id ?? $payment->clover_account_id ?? $payment->mpgs_account_id ?? $payment->authorizenet_account_id ?? $payment->whop_account_id ?? $payment->kurv_account_id ?? $payment->nmi_account_id ?? $payment->worldpay_account_id,
+                'account_id' => $payment->stripe_account_id ?? $payment->revolut_account_id ?? $payment->square_account_id ?? $payment->viva_account_id ?? $payment->clover_account_id ?? $payment->mpgs_account_id ?? $payment->authorizenet_account_id ?? $payment->whop_account_id ?? $payment->kurv_account_id ?? $payment->nmi_account_id ?? $payment->worldpay_account_id ?? $payment->dodo_account_id,
                 'relationship_manager_id' => $payment->relationship_manager_id,
                 'currency' => $payment->currency,
                 // Cents → decimal string for the amount input.
@@ -526,6 +534,8 @@ class PaymentController extends Controller
             'nmi_account_id' => ['nmi_order_id', 'nmi_transaction_id', 'nmi_first_attempt_at', 'nmi_last_attempt_at'],
             // Worldpay's payment id and lookup times belong to the account that made them.
             'worldpay_account_id' => ['worldpay_payment_id', 'worldpay_charge_started_at', 'worldpay_last_lookup_at'],
+            // Dodo's session and payment id belong to the account that made them.
+            'dodo_account_id' => ['dodo_session_id', 'dodo_checkout_url', 'dodo_session_expires_at', 'dodo_payment_id'],
         ];
 
         $cleared = [];
@@ -582,6 +592,37 @@ class PaymentController extends Controller
             return redirect()->back();
         }
 
+        // A Dodo session that may still be paid, or a payment in flight on it, blocks deletion. A session past its
+        // expiry is read once (read only); if that read fails the payment stays (spec 0017, AC-8).
+        // The check and the delete run under the checkout lock, so a session cannot be made in between.
+        if ($payment->provider === PaymentProvider::Dodo && $payment->status === 'pending') {
+            $lock = Cache::lock('dodo:checkout:'.$payment->id, (int) config('services.dodo.lock_seconds', 60));
+
+            if (! $lock->get()) {
+                Inertia::flash('toast', ['type' => 'error', 'message' => 'This payment is being prepared for checkout. Try again in a moment.']);
+
+                return redirect()->back();
+            }
+
+            try {
+                $payment->refresh()->loadMissing('dodoAccount');
+
+                if ($payment->dodo_session_id !== null && app(DodoSessionGuard::class)->check($payment) !== DodoSessionGuard::FREE) {
+                    Inertia::flash('toast', ['type' => 'error', 'message' => 'This payment has a Dodo checkout that may still be paid and cannot be deleted.']);
+
+                    return redirect()->back();
+                }
+
+                $payment->delete();
+            } finally {
+                $lock->release();
+            }
+
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Payment deleted.']);
+
+            return redirect()->route('payments.index');
+        }
+
         // A payment NMI may already have charged cannot be removed (spec 0012, AC-13).
         if ($payment->provider === PaymentProvider::Nmi && $payment->nmi_first_attempt_at !== null) {
             Inertia::flash('toast', ['type' => 'error', 'message' => 'This payment has been tried at NMI and cannot be deleted.']);
@@ -624,7 +665,7 @@ class PaymentController extends Controller
     public function show(Payment $payment): Response
     {
         Gate::authorize('view', $payment);
-        $payment->loadMissing(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'nmiAccount', 'worldpayAccount', 'relationshipManager']);
+        $payment->loadMissing(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'nmiAccount', 'worldpayAccount', 'dodoAccount', 'relationshipManager']);
 
         $user = auth()->user();
         $canViewStripeAccount = $user->hasRole('admin') || $user->hasRole('account');
@@ -635,6 +676,7 @@ class PaymentController extends Controller
             'canViewStripeAccount' => $canViewStripeAccount,
             'attempts' => $user->hasRole('admin') ? $this->attemptHistory($payment) : null,
             'attemptLog' => $this->attemptLog($payment, $user),
+            'frameEvents' => $this->dodoFrameEvents($payment, $user),
             'payment' => [
                 'uuid' => $payment->uuid,
                 'reference_code' => $payment->formattedReferenceCode(),
@@ -667,11 +709,34 @@ class PaymentController extends Controller
                     PaymentProvider::Kurv => $payment->kurv_payment_id ?? $payment->kurv_request_id,
                     PaymentProvider::Nmi => $payment->nmi_transaction_id ?? $payment->nmi_order_id,
                     PaymentProvider::Worldpay => $payment->worldpay_payment_id ?? $payment->worldpayPages()->orderByDesc('sequence')->value('transaction_reference'),
+                    PaymentProvider::Dodo => $payment->dodo_payment_id ?? $payment->dodo_session_id,
                 },
                 'paid_at' => $payment->paid_at?->toISOString(),
                 'expires_at' => $payment->expires_at?->toISOString(),
             ],
         ]);
+    }
+
+    /** Frame stall reports from the Dodo embed pay page (spec 0018, AC-10), admin only. */
+    private function dodoFrameEvents(Payment $payment, $user): ?array
+    {
+        if (! $user->hasRole('admin') || $payment->provider !== PaymentProvider::Dodo) {
+            return null;
+        }
+
+        return $payment->dodoPageEvents()
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get()
+            ->map(fn ($e) => [
+                'id' => $e->id,
+                'event' => $e->event,
+                'code' => $e->code,
+                'message' => $e->message,
+                'client_info' => $e->client_info,
+                'created_at' => $e->created_at?->toISOString(),
+            ])
+            ->all();
     }
 
     /**

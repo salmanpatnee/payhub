@@ -17,14 +17,14 @@ class Payment extends Model
 
     protected $fillable = [
         'uuid', 'reference_code', 'provider', 'brand_id',
-        'stripe_account_id', 'revolut_account_id', 'square_account_id', 'viva_account_id', 'clover_account_id', 'mpgs_account_id', 'authorizenet_account_id', 'whop_account_id', 'kurv_account_id', 'nmi_account_id', 'worldpay_account_id',
+        'stripe_account_id', 'revolut_account_id', 'square_account_id', 'viva_account_id', 'clover_account_id', 'mpgs_account_id', 'authorizenet_account_id', 'whop_account_id', 'kurv_account_id', 'nmi_account_id', 'worldpay_account_id', 'dodo_account_id',
         'user_id', 'relationship_manager_id',
         'amount', 'currency', 'status',
         'client_email', 'client_name',
         'service', 'package', 'note', 'country',
         'stripe_payment_intent_id', 'revolut_order_id', 'square_payment_id',
         'viva_transaction_id', 'viva_order_code', 'expires_at', 'paid_at',
-        'clover_payment_id', 'mpgs_order_id', 'authorizenet_transaction_id', 'whop_payment_id', 'whop_charge_started_at', 'whop_checkout_configuration_id', 'whop_purchase_url',
+        'clover_payment_id', 'mpgs_order_id', 'authorizenet_transaction_id', 'dodo_session_id', 'dodo_checkout_url', 'dodo_session_expires_at', 'dodo_payment_id', 'whop_payment_id', 'whop_charge_started_at', 'whop_checkout_configuration_id', 'whop_purchase_url',
         'kurv_request_id', 'kurv_payment_url', 'kurv_payment_id', 'kurv_charge_started_at', 'kurv_last_lookup_at', 'kurv_link_closed_at',
         'authorizenet_first_attempt_at', 'authorizenet_last_attempt_at',
         'nmi_order_id', 'nmi_transaction_id', 'nmi_first_attempt_at', 'nmi_last_attempt_at',
@@ -69,6 +69,7 @@ class Payment extends Model
             'expires_at' => 'datetime',
             'paid_at' => 'datetime',
             'whop_charge_started_at' => 'datetime',
+            'dodo_session_expires_at' => 'datetime',
             'kurv_charge_started_at' => 'datetime',
             'kurv_last_lookup_at' => 'datetime',
             'kurv_link_closed_at' => 'datetime',
@@ -136,6 +137,11 @@ class Payment extends Model
         return $this->belongsTo(AuthorizenetAccount::class);
     }
 
+    public function dodoAccount(): BelongsTo
+    {
+        return $this->belongsTo(DodoAccount::class);
+    }
+
     public function whopAccount(): BelongsTo
     {
         return $this->belongsTo(WhopAccount::class);
@@ -179,6 +185,11 @@ class Payment extends Model
     public function paymentAttempts(): HasMany
     {
         return $this->hasMany(PaymentAttempt::class);
+    }
+
+    public function dodoPageEvents(): HasMany
+    {
+        return $this->hasMany(DodoPageEvent::class);
     }
 
     public function nmiChargeAttempts(): HasMany
@@ -229,6 +240,7 @@ class Payment extends Model
             PaymentProvider::Kurv => $this->kurvAccount?->prefix,
             PaymentProvider::Nmi => $this->nmiAccount?->prefix,
             PaymentProvider::Worldpay => $this->worldpayAccount?->prefix,
+            PaymentProvider::Dodo => $this->dodoAccount?->prefix,
         };
         $number = str_pad((string) ($this->reference_code ?? 0), 6, '0', STR_PAD_LEFT);
 
@@ -269,6 +281,7 @@ class Payment extends Model
             PaymentProvider::Kurv => $this->kurvAccount?->account_name,
             PaymentProvider::Nmi => $this->nmiAccount?->account_name,
             PaymentProvider::Worldpay => $this->worldpayAccount?->account_name,
+            PaymentProvider::Dodo => $this->dodoAccount?->account_name,
         };
     }
 

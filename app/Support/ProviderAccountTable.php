@@ -17,6 +17,7 @@ class ProviderAccountTable
             'kurv' => 'kurv_accounts',
             'nmi' => 'nmi_accounts',
             'worldpay' => 'worldpay_accounts',
+            'dodo' => 'dodo_accounts',
             default => 'stripe_accounts',
         };
     }
