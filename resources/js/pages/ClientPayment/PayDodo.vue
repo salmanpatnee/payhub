@@ -349,6 +349,13 @@ function onFrameEvent(event: DodoEmbedEvent): void {
         embedState.value = 'mounted'
     } else if (event.kind === 'breakdown') {
         breakdown.value = event.breakdown
+
+        // Staging showed the frame draws and sends its totals but never sends form_ready, so the first totals event
+        // also means the frame is up. Only while still loading: a later totals event must not undo a failure.
+        if (embedState.value === 'loading') {
+            clearReadyTimer()
+            embedState.value = 'mounted'
+        }
     } else if (event.kind === 'pay_clicked') {
         // A hint only: start asking whether the webhook has completed the payment (AC-7).
         startWaiting(true)
