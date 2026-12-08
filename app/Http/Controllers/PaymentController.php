@@ -57,6 +57,7 @@ class PaymentController extends Controller
             'payments' => $query->paginate(20)->through(fn (Payment $p) => [
                 'id' => $p->id,
                 'uuid' => $p->uuid,
+                'short_code' => $p->short_code,
                 'reference_code' => $p->formattedReferenceCode(),
                 'reference_slug' => $p->urlReference(),
                 'amount' => $p->amount,
@@ -679,6 +680,7 @@ class PaymentController extends Controller
             'frameEvents' => $this->dodoFrameEvents($payment, $user),
             'payment' => [
                 'uuid' => $payment->uuid,
+                'short_code' => $payment->short_code,
                 'reference_code' => $payment->formattedReferenceCode(),
                 'reference_slug' => $payment->urlReference(),
                 'amount' => $payment->amount,

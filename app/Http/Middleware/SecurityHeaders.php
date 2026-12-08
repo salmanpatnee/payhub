@@ -11,6 +11,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 class SecurityHeaders
 {
+    /** Routes that render the client pay page (uuid links and short links). */
+    private const PAY_PAGE_ROUTES = ['pay.show', 'pay.show.ref', 'pay.short', 'pay.short.ref'];
+
     public function handle(Request $request, Closure $next): Response
     {
         // A per request nonce lets PayHub's own inline script (the dark mode check in app.blade.php)
@@ -65,7 +68,7 @@ class SecurityHeaders
         // MPGS payment; every other route keeps the strict policy.
         $route = $request->route();
         $routePayment = $route?->parameter('payment');
-        $isMpgsPayPage = in_array($route?->getName(), ['pay.show', 'pay.show.ref'], true)
+        $isMpgsPayPage = in_array($route?->getName(), self::PAY_PAGE_ROUTES, true)
             && $routePayment instanceof Payment
             && $routePayment->provider === PaymentProvider::Mpgs;
         $mpgsHost = $isMpgsPayPage ? ' '.$routePayment->loadMissing('mpgsAccount')->mpgsAccount?->gatewayHost() : '';
@@ -74,7 +77,7 @@ class SecurityHeaders
         // Authorize.net Accept.js (spec 0007, AC-14): only the pay page of an Authorize.net
         // payment loads Accept.js and lets it post the card, and only to that account's
         // environment hosts. No unsafe-inline or unsafe-eval is added.
-        $isAuthorizenetPayPage = in_array($route?->getName(), ['pay.show', 'pay.show.ref'], true)
+        $isAuthorizenetPayPage = in_array($route?->getName(), self::PAY_PAGE_ROUTES, true)
             && $routePayment instanceof Payment
             && $routePayment->provider === PaymentProvider::Authorizenet;
         $authorizenetEnv = $isAuthorizenetPayPage
@@ -85,7 +88,7 @@ class SecurityHeaders
 
         // Whop Checkout embed (spec 0009, AC-14): only the pay page of a Whop payment whose account is in
         // embed mode gets the Whop hosts. Redirect mode adds none. No unsafe-inline or unsafe-eval.
-        $isWhopPayPage = in_array($route?->getName(), ['pay.show', 'pay.show.ref'], true)
+        $isWhopPayPage = in_array($route?->getName(), self::PAY_PAGE_ROUTES, true)
             && $routePayment instanceof Payment
             && $routePayment->provider === PaymentProvider::Whop;
         $whopAccount = $isWhopPayPage ? $routePayment->loadMissing('whopAccount')->whopAccount : null;
@@ -102,7 +105,7 @@ class SecurityHeaders
 
         // Dodo inline checkout (spec 0018, AC-11): only the pay page of a Dodo payment whose account is in embed
         // mode gets the Dodo hosts. A redirect account's page, and every other provider's, get no change.
-        $isDodoPayPage = in_array($route?->getName(), ['pay.show', 'pay.show.ref'], true)
+        $isDodoPayPage = in_array($route?->getName(), self::PAY_PAGE_ROUTES, true)
             && $routePayment instanceof Payment
             && $routePayment->provider === PaymentProvider::Dodo;
         $dodoAccount = $isDodoPayPage ? $routePayment->loadMissing('dodoAccount')->dodoAccount : null;
@@ -118,7 +121,7 @@ class SecurityHeaders
         // (script, style, connect and frame), the environment's host from config plus the production host the
         // component's frames may still load from, and the 3DS challenge hosts when 3DS is on. Google Pay hosts
         // come from the wallet block below. No unsafe-inline or unsafe-eval is added.
-        $isNmiPayPage = in_array($route?->getName(), ['pay.show', 'pay.show.ref'], true)
+        $isNmiPayPage = in_array($route?->getName(), self::PAY_PAGE_ROUTES, true)
             && $routePayment instanceof Payment
             && $routePayment->provider === PaymentProvider::Nmi;
         $nmiAccount = $isNmiPayPage ? $routePayment->loadMissing('nmiAccount')->nmiAccount : null;
@@ -134,7 +137,7 @@ class SecurityHeaders
 
         // One tap wallets (Google Pay, Apple Pay, Cash App Pay, Revolut Pay): only the pay page of a
         // Square or Revolut payment gets the extra wallet hosts. No unsafe-inline or unsafe-eval.
-        $walletProvider = in_array($route?->getName(), ['pay.show', 'pay.show.ref'], true) && $routePayment instanceof Payment
+        $walletProvider = in_array($route?->getName(), self::PAY_PAGE_ROUTES, true) && $routePayment instanceof Payment
             ? match ($routePayment->provider) {
                 PaymentProvider::Square => 'square',
                 PaymentProvider::Revolut => 'revolut',

@@ -49,6 +49,12 @@ class AppServiceProvider extends ServiceProvider
         // to the IP fallback, so this throttle was silently IP-keyed for every
         // client the whole time). Payment's getRouteKeyName() is 'uuid', so the
         // raw string already *is* the uuid — no ->uuid access needed or possible.
+        // Short pay link (/p/{code}): per IP, so guessing codes gets throttled. Codes carry
+        // about 49 bits of randomness, this is only a second line of defence.
+        RateLimiter::for('pay-page', fn (Request $request): Limit => Limit::perMinute(60)->by(
+            $request->ip()
+        ));
+
         RateLimiter::for('clover-charge', fn (Request $request): Limit => Limit::perHour(10)->by(
             $request->route('payment') ?? $request->ip()
         ));

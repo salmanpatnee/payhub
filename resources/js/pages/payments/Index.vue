@@ -27,13 +27,14 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/PaymentController';
 import { formatMoney } from '@/lib/utils';
-import { withBase } from '@/lib/basePath';
+import { payLink, type PayLinkSource } from '@/lib/payLink';
 
 type PaymentRow = {
     id: number;
     uuid: string;
     reference_code: string | null;
     reference_slug: string | null;
+    short_code: string | null;
     amount: number;
     currency: string;
     brand_name: string;
@@ -304,8 +305,8 @@ function formatDate(iso: string): string {
     return `${d.getDate()}-${month}-${d.getFullYear()}`;
 }
 
-async function copyLink(uuid: string, referenceSlug: string | null): Promise<void> {
-    const url = `${window.location.origin}${withBase(`/pay/${uuid}${referenceSlug ? `/${referenceSlug}` : ''}`)}`;
+async function copyLink(payment: PayLinkSource): Promise<void> {
+    const url = payLink(payment);
     try {
         await navigator.clipboard.writeText(url);
     } catch {
@@ -316,7 +317,7 @@ async function copyLink(uuid: string, referenceSlug: string | null): Promise<voi
         document.execCommand('copy');
         document.body.removeChild(el);
     }
-    copiedUuid.value = uuid;
+    copiedUuid.value = payment.uuid;
     setTimeout(() => { copiedUuid.value = null; }, 2000);
 }
 </script>
@@ -537,7 +538,7 @@ async function copyLink(uuid: string, referenceSlug: string | null): Promise<voi
                             <Button variant="outline" class="size-10" as-child aria-label="View payment details">
                                 <Link :href="`/payments/${payment.uuid}`"><Eye class="size-[18px]" /></Link>
                             </Button>
-                            <Button variant="outline" class="size-10" aria-label="Copy payment link" @click="copyLink(payment.uuid, payment.reference_slug)">
+                            <Button variant="outline" class="size-10" aria-label="Copy payment link" @click="copyLink(payment)">
                                 <Check v-if="copiedUuid === payment.uuid" class="size-[18px] text-green-600" />
                                 <Copy v-else class="size-[18px]" />
                             </Button>
@@ -647,7 +648,7 @@ async function copyLink(uuid: string, referenceSlug: string | null): Promise<voi
                                             <Eye class="size-3.5" />
                                         </Link>
                                     </Button>
-                                    <Button variant="ghost" size="icon-sm" title="Copy payment link" @click="copyLink(payment.uuid, payment.reference_slug)">
+                                    <Button variant="ghost" size="icon-sm" title="Copy payment link" @click="copyLink(payment)">
                                         <Check v-if="copiedUuid === payment.uuid" class="size-3.5 text-green-600" />
                                         <Copy v-else class="size-3.5" />
                                     </Button>
