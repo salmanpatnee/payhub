@@ -57,6 +57,7 @@ class PaymentController extends Controller
             'payments' => $query->paginate(20)->through(fn (Payment $p) => [
                 'id' => $p->id,
                 'uuid' => $p->uuid,
+                'short_code' => $p->short_code,
                 'reference_code' => $p->formattedReferenceCode(),
                 'reference_slug' => $p->urlReference(),
                 'amount' => $p->amount,
@@ -71,7 +72,7 @@ class PaymentController extends Controller
                 'client_name' => $p->client_name,
                 'card_locked_until' => $isAdmin && $p->isCardLocked() ? $p->card_locked_until->toIso8601String() : null,
             ]),
-            'filters' => $request->only(['brand_id', 'country', 'provider', 'relationship_manager_id', 'status', 'from', 'to', 'search']),
+            'filters' => $request->only(['brand_id', 'country', 'provider', 'relationship_manager_id', 'status', 'from', 'to', 'search', 'received']),
             'brands' => $canViewAll
                 ? Brand::orderBy('name')->get(['id', 'name'])
                 : [],
@@ -105,14 +106,23 @@ class PaymentController extends Controller
             $query->where('user_id', $user->id);
         }
 
+        // "Received in this period" (same rule as the dashboard): with a date range set, show
+        // completed payments by the day they were paid (created day when paid_at is empty).
+        $received = $request->boolean('received') && ($request->from || $request->to);
+
         return $query
             ->when($request->brand_id, fn ($q, $v) => $q->where('brand_id', $v))
             ->when($request->country, fn ($q, $v) => $q->where('country', $v))
             ->when($request->provider, fn ($q, $v) => $q->where('provider', $v))
             ->when($request->relationship_manager_id, fn ($q, $v) => $q->where('relationship_manager_id', $v))
             ->when($request->status, fn ($q, $v) => $q->where('status', $v))
-            ->when($request->from, fn ($q, $v) => $q->whereDate('created_at', '>=', $v))
-            ->when($request->to, fn ($q, $v) => $q->whereDate('created_at', '<=', $v))
+            ->when($received, fn ($q) => $q->where('status', 'completed'))
+            ->when($request->from, fn ($q, $v) => $received
+                ? $q->whereRaw('DATE(COALESCE(paid_at, created_at)) >= ?', [$v])
+                : $q->whereDate('created_at', '>=', $v))
+            ->when($request->to, fn ($q, $v) => $received
+                ? $q->whereRaw('DATE(COALESCE(paid_at, created_at)) <= ?', [$v])
+                : $q->whereDate('created_at', '<=', $v))
             ->when($request->search, fn ($q, $v) => $q->where(function ($inner) use ($v): void {
                 $inner->where('client_name', 'LIKE', "%{$v}%")
                     ->orWhere('client_email', 'LIKE', "%{$v}%")
@@ -679,6 +689,7 @@ class PaymentController extends Controller
             'frameEvents' => $this->dodoFrameEvents($payment, $user),
             'payment' => [
                 'uuid' => $payment->uuid,
+                'short_code' => $payment->short_code,
                 'reference_code' => $payment->formattedReferenceCode(),
                 'reference_slug' => $payment->urlReference(),
                 'amount' => $payment->amount,

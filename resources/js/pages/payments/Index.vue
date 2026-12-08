@@ -27,13 +27,14 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/PaymentController';
 import { formatMoney } from '@/lib/utils';
-import { withBase } from '@/lib/basePath';
+import { payLink, type PayLinkSource } from '@/lib/payLink';
 
 type PaymentRow = {
     id: number;
     uuid: string;
     reference_code: string | null;
     reference_slug: string | null;
+    short_code: string | null;
     amount: number;
     currency: string;
     brand_name: string;
@@ -57,6 +58,7 @@ type FilterState = {
     from: string;
     to: string;
     search: string;
+    received: boolean;
 };
 
 type PaginatedPayments = {
@@ -179,6 +181,7 @@ const filters = reactive<FilterState>({
     from: props.filters.from || '',
     to: props.filters.to || '',
     search: props.filters.search || '',
+    received: !!props.filters.received,
 });
 
 const hasActiveFilters = computed(() =>
@@ -189,7 +192,8 @@ const hasActiveFilters = computed(() =>
     filters.status !== UNSET ||
     filters.from !== '' ||
     filters.to !== '' ||
-    filters.search !== ''
+    filters.search !== '' ||
+    filters.received
 );
 
 const activeFilterCount = computed(() =>
@@ -202,6 +206,7 @@ const activeFilterCount = computed(() =>
         filters.from !== '',
         filters.to !== '',
         filters.search !== '',
+        filters.received,
     ].filter(Boolean).length
 );
 
@@ -225,14 +230,22 @@ const datePending = computed(
     () => !!filters.from !== !!filters.to && !props.filters.from && !props.filters.to,
 );
 
+// Filters that are set, as query values (the received checkbox is sent as 1).
+function activeQuery(source: FilterState): Record<string, string> {
+    const { received, ...rest } = source;
+    const active = Object.fromEntries(
+        Object.entries(rest).filter(([, v]) => v !== '' && v !== UNSET)
+    ) as Record<string, string>;
+    if (received) active.received = '1';
+    return active;
+}
+
 watch(
     filters,
     (newFilters) => {
         if (datePending.value) return;
 
-        const activeFilters = Object.fromEntries(
-            Object.entries(newFilters).filter(([, v]) => v !== '' && v !== UNSET)
-        );
+        const activeFilters = activeQuery(newFilters);
         router.get(
             paymentsIndex.url({ query: activeFilters }),
             {},
@@ -243,9 +256,7 @@ watch(
 );
 
 const exportUrl = computed((): string => {
-    const activeFilters = Object.fromEntries(
-        Object.entries(filters).filter(([, v]) => v !== '' && v !== UNSET)
-    ) as Record<string, string>;
+    const activeFilters = activeQuery(filters);
     const qs = new URLSearchParams(activeFilters).toString();
     return qs ? `/payments/export?${qs}` : '/payments/export';
 });
@@ -259,6 +270,7 @@ function clearFilters(): void {
     filters.from = '';
     filters.to = '';
     filters.search = '';
+    filters.received = false;
 }
 
 const refreshing = ref(false);
@@ -275,9 +287,7 @@ function refresh(): void {
 }
 
 function goToPage(page: number): void {
-    const activeFilters = Object.fromEntries(
-        Object.entries(filters).filter(([, v]) => v !== '' && v !== UNSET)
-    );
+    const activeFilters = activeQuery(filters);
     router.get(
         paymentsIndex.url({ query: { ...activeFilters, page } }),
         {},
@@ -304,8 +314,8 @@ function formatDate(iso: string): string {
     return `${d.getDate()}-${month}-${d.getFullYear()}`;
 }
 
-async function copyLink(uuid: string, referenceSlug: string | null): Promise<void> {
-    const url = `${window.location.origin}${withBase(`/pay/${uuid}${referenceSlug ? `/${referenceSlug}` : ''}`)}`;
+async function copyLink(payment: PayLinkSource): Promise<void> {
+    const url = payLink(payment);
     try {
         await navigator.clipboard.writeText(url);
     } catch {
@@ -316,7 +326,7 @@ async function copyLink(uuid: string, referenceSlug: string | null): Promise<voi
         document.execCommand('copy');
         document.body.removeChild(el);
     }
-    copiedUuid.value = uuid;
+    copiedUuid.value = payment.uuid;
     setTimeout(() => { copiedUuid.value = null; }, 2000);
 }
 </script>
@@ -537,7 +547,7 @@ async function copyLink(uuid: string, referenceSlug: string | null): Promise<voi
                             <Button variant="outline" class="size-10" as-child aria-label="View payment details">
                                 <Link :href="`/payments/${payment.uuid}`"><Eye class="size-[18px]" /></Link>
                             </Button>
-                            <Button variant="outline" class="size-10" aria-label="Copy payment link" @click="copyLink(payment.uuid, payment.reference_slug)">
+                            <Button variant="outline" class="size-10" aria-label="Copy payment link" @click="copyLink(payment)">
                                 <Check v-if="copiedUuid === payment.uuid" class="size-[18px] text-green-600" />
                                 <Copy v-else class="size-[18px]" />
                             </Button>
@@ -647,7 +657,7 @@ async function copyLink(uuid: string, referenceSlug: string | null): Promise<voi
                                             <Eye class="size-3.5" />
                                         </Link>
                                     </Button>
-                                    <Button variant="ghost" size="icon-sm" title="Copy payment link" @click="copyLink(payment.uuid, payment.reference_slug)">
+                                    <Button variant="ghost" size="icon-sm" title="Copy payment link" @click="copyLink(payment)">
                                         <Check v-if="copiedUuid === payment.uuid" class="size-3.5 text-green-600" />
                                         <Copy v-else class="size-3.5" />
                                     </Button>

@@ -10,13 +10,14 @@ import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
 import PaymentAttemptLog, { type PaymentAttemptLogData } from '@/components/payments/PaymentAttemptLog.vue';
 import PaymentProviderBadge from '@/components/PaymentProviderBadge.vue';
 import PaymentStatusBadge from '@/components/PaymentStatusBadge.vue';
-import { withBase } from '@/lib/basePath';
+import { payLink } from '@/lib/payLink';
 import { Card } from '@/components/ui/card';
 
 type PaymentDetail = {
     uuid: string;
     reference_code: string | null;
     reference_slug: string | null;
+    short_code: string | null;
     amount: number;
     currency: string;
     status: string;
@@ -169,7 +170,7 @@ defineOptions({
 });
 
 // /pay/{uuid} is the client-facing route (Phase 5). Show page is /payments/{uuid} (auth-only).
-const shareableLink = `${window.location.origin}${withBase(`/pay/${props.payment.uuid}${props.payment.reference_slug ? `/${props.payment.reference_slug}` : ''}`)}`;
+const shareableLink = payLink(props.payment);
 
 const copied = ref(false);
 

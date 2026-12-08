@@ -425,6 +425,11 @@ Route::get('/pay/{payment}/failed', [ClientPaymentController::class, 'failed'])-
 // Same page with a readable reference code (PREFIX-000000 or 000000); the uuid alone resolves the payment, {ref}
 // is ignored. Must stay after success/failed so those words are never taken as a ref. Must end in a digit.
 Route::get('/pay/{payment}/{ref}', [ClientPaymentController::class, 'show'])->where('ref', '[A-Za-z0-9_-]*[0-9]')->name('pay.show.ref');
+// Short entry link: /p/{short_code} or /p/{short_code}/{ref}. Same page as the uuid links; the sibling
+// endpoints (consent, status, checkout, return urls) still use the uuid. Payments created before
+// short codes existed have none and keep the uuid link.
+Route::get('/p/{payment:short_code}', [ClientPaymentController::class, 'show'])->middleware('throttle:pay-page')->name('pay.short');
+Route::get('/p/{payment:short_code}/{ref}', [ClientPaymentController::class, 'show'])->where('ref', '[A-Za-z0-9_-]*[0-9]')->middleware('throttle:pay-page')->name('pay.short.ref');
 
 // Viva Smart Checkout return endpoints — the Success/Failure URL is configured once per
 // VivaAccount in Viva's own dashboard (self-care), a static URL that can't embed our
