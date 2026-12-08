@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Search } from 'lucide-vue-next';
+import { CalendarCheck, Search } from 'lucide-vue-next';
 import { nextTick, ref } from 'vue';
 import SearchableSelect from '@/components/SearchableSelect.vue';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -21,6 +22,7 @@ export type PaymentFilterState = {
     from: string;
     to: string;
     search: string;
+    received: boolean;
 };
 
 // The filter fields of the payments list. One copy, used inline on tablet and
@@ -161,4 +163,26 @@ const labelClass = 'text-[11px] font-semibold uppercase tracking-widest text-mut
         <Label :class="labelClass">To</Label>
         <Input ref="toInput" v-model="model.to" type="date" class="w-full" />
     </div>
+
+    <label
+        for="payments-received"
+        class="flex h-9 min-w-0 cursor-pointer items-center gap-2.5 self-end rounded-md border px-3 transition-colors"
+        :class="
+            model.received
+                ? 'border-primary/60 bg-primary/10'
+                : 'border-dashed border-border bg-muted/40 hover:border-primary/40 hover:bg-muted'
+        "
+    >
+        <Checkbox id="payments-received" v-model="model.received" class="size-4" />
+        <CalendarCheck
+            class="size-4 shrink-0 transition-colors"
+            :class="model.received ? 'text-primary' : 'text-muted-foreground'"
+        />
+        <span class="flex min-w-0 items-center gap-x-3">
+            <span class="truncate text-sm font-semibold">Received in this period</span>
+            <span v-if="model.received && !model.from && !model.to" class="hidden truncate text-xs font-medium text-amber-600 xl:inline">
+                Pick a date range for this to take effect.
+            </span>
+        </span>
+    </label>
 </template>

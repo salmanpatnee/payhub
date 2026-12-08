@@ -18,7 +18,7 @@ import {
     SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { withBase } from '@/lib/basePath';
+import { payLink, type PayLinkSource } from '@/lib/payLink';
 
 type BrandOption = { id: number; name: string };
 type AccountOption = { id: number; account_name?: string; provider: string; currency?: string; supports_pkr?: boolean };
@@ -219,8 +219,8 @@ onMounted(() => {
     }
 });
 
-async function copyLink(uuid: string, referenceSlug: string | null): Promise<boolean> {
-    const url = `${window.location.origin}${withBase(`/pay/${uuid}${referenceSlug ? `/${referenceSlug}` : ''}`)}`;
+async function copyLink(payment: PayLinkSource): Promise<boolean> {
+    const url = payLink(payment);
 
     try {
         await navigator.clipboard.writeText(url);
@@ -236,9 +236,9 @@ function submit() {
 
     form.post('/payments', {
         onSuccess: async (page) => {
-            const created = (page.props as { payment?: { uuid: string; reference_slug: string | null } }).payment;
+            const created = (page.props as { payment?: PayLinkSource }).payment;
 
-            if (created && await copyLink(created.uuid, created.reference_slug)) {
+            if (created && await copyLink(created)) {
                 toast.success('Payment link copied');
             }
         },

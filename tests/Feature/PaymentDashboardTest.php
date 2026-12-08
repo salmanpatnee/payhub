@@ -284,3 +284,44 @@ it('finds payments by amount in the search box', function () {
             );
     }
 });
+
+// "Received in this period": same rule as the dashboard (paid day, completed only).
+it('received filter uses the paid day and only completed payments', function () {
+    $admin = User::factory()->create();
+    $admin->syncRoles(['admin']);
+    $brand = Brand::factory()->create();
+    $account = StripeAccount::factory()->create();
+
+    // Created long ago, paid today: counts when received is on.
+    Payment::factory()->for($brand)->for($account, 'stripeAccount')->create([
+        'status' => 'completed', 'created_at' => now()->subDays(20), 'paid_at' => now(),
+    ]);
+    // Created today but still pending: never counts when received is on.
+    Payment::factory()->for($brand)->for($account, 'stripeAccount')->create([
+        'status' => 'pending', 'created_at' => now(), 'paid_at' => null,
+    ]);
+
+    $range = ['from' => now()->subDay()->toDateString(), 'to' => now()->toDateString()];
+
+    $this->actingAs($admin)
+        ->get(route('payments.index', $range))
+        ->assertInertia(fn (AssertableInertia $page) => $page->has('payments.data', 1)->where('payments.data.0.status', 'pending'));
+
+    $this->actingAs($admin)
+        ->get(route('payments.index', $range + ['received' => 1]))
+        ->assertInertia(fn (AssertableInertia $page) => $page->has('payments.data', 1)->where('payments.data.0.status', 'completed')->where('filters.received', '1'));
+});
+
+it('received filter does nothing without a date range', function () {
+    $admin = User::factory()->create();
+    $admin->syncRoles(['admin']);
+    $brand = Brand::factory()->create();
+    $account = StripeAccount::factory()->create();
+
+    Payment::factory()->for($brand)->for($account, 'stripeAccount')->create(['status' => 'pending']);
+    Payment::factory()->for($brand)->for($account, 'stripeAccount')->create(['status' => 'completed', 'paid_at' => now()]);
+
+    $this->actingAs($admin)
+        ->get(route('payments.index', ['received' => 1]))
+        ->assertInertia(fn (AssertableInertia $page) => $page->has('payments.data', 2));
+});

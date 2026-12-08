@@ -16,7 +16,7 @@ class Payment extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'uuid', 'reference_code', 'provider', 'brand_id',
+        'uuid', 'short_code', 'reference_code', 'provider', 'brand_id',
         'stripe_account_id', 'revolut_account_id', 'square_account_id', 'viva_account_id', 'clover_account_id', 'mpgs_account_id', 'authorizenet_account_id', 'whop_account_id', 'kurv_account_id', 'nmi_account_id', 'worldpay_account_id', 'dodo_account_id',
         'user_id', 'relationship_manager_id',
         'amount', 'currency', 'status',
@@ -40,6 +40,9 @@ class Payment extends Model
             if (empty($payment->uuid)) {
                 $payment->uuid = (string) Str::uuid();
             }
+            if (empty($payment->short_code)) {
+                $payment->short_code = static::generateShortCode();
+            }
             if (empty($payment->reference_code)) {
                 // Lock held until the enclosing transaction commits (which includes
                 // the INSERT) so concurrent creates can't compute the same code.
@@ -52,6 +55,28 @@ class Payment extends Model
                 $payment->reference_code = max(Payment::withTrashed()->lockForUpdate()->max('reference_code') ?? 0, 1000) + 1;
             }
         });
+    }
+
+    public const SHORT_CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+    public const SHORT_CODE_LENGTH = 10;
+
+    /**
+     * Random code for the short pay link (/p/{code}). Lowercase only because the
+     * unique index may be case-insensitive; no look-alike characters (0 o 1 l i).
+     */
+    public static function generateShortCode(): string
+    {
+        $max = strlen(self::SHORT_CODE_ALPHABET) - 1;
+
+        do {
+            $code = '';
+            for ($i = 0; $i < self::SHORT_CODE_LENGTH; $i++) {
+                $code .= self::SHORT_CODE_ALPHABET[random_int(0, $max)];
+            }
+        } while (static::withTrashed()->where('short_code', $code)->exists());
+
+        return $code;
     }
 
     public function getRouteKeyName(): string
