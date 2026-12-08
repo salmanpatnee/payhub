@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
-import { CalendarCheck, X } from 'lucide-vue-next';
+import { Link, router } from '@inertiajs/vue3';
+import { ArrowRight, CalendarCheck, X } from 'lucide-vue-next';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
+import { index as paymentsIndex } from '@/actions/App/Http/Controllers/PaymentController';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -37,18 +38,85 @@ const state = reactive({
 
 function buildQuery(): Record<string, string> {
     const query: Record<string, string> = {};
-    if (state.brand_id !== ALL) query.brand_id = state.brand_id;
-    if (state.provider !== ALL) query.provider = state.provider;
-    if (state.account !== ALL) query.account = state.account;
-    if (state.currency !== ALL) query.currency = state.currency;
+
+    if (state.brand_id !== ALL) {
+query.brand_id = state.brand_id;
+}
+
+    if (state.provider !== ALL) {
+query.provider = state.provider;
+}
+
+    if (state.account !== ALL) {
+query.account = state.account;
+}
+
+    if (state.currency !== ALL) {
+query.currency = state.currency;
+}
+
     // The current month is what the server shows with no dates, so leave it out of the URL.
     const isDefaultRange =
         state.from === props.defaultRange.from && state.to === props.defaultRange.to;
-    if (state.from && !isDefaultRange) query.from = state.from;
-    if (state.to && !isDefaultRange) query.to = state.to;
-    if (state.received) query.received = '1';
+
+    if (state.from && !isDefaultRange) {
+query.from = state.from;
+}
+
+    if (state.to && !isDefaultRange) {
+query.to = state.to;
+}
+
+    if (state.received) {
+query.received = '1';
+}
+
     return query;
 }
+
+// Any filter other than the default month is set.
+const hasActiveFilters = computed(
+    () =>
+        state.brand_id !== ALL ||
+        state.provider !== ALL ||
+        state.account !== ALL ||
+        state.currency !== ALL ||
+        state.received ||
+        props.filters.relationship_manager_id != null ||
+        state.from !== props.defaultRange.from ||
+        state.to !== props.defaultRange.to,
+);
+
+// Same filters on the payments list (all statuses). Account and currency are not payments filters.
+const paymentsUrl = computed(() => {
+    const query: Record<string, string> = {};
+
+    if (state.brand_id !== ALL) {
+query.brand_id = state.brand_id;
+}
+
+    if (state.provider !== ALL) {
+query.provider = state.provider;
+}
+
+    if (props.filters.relationship_manager_id != null) {
+        query.relationship_manager_id = String(props.filters.relationship_manager_id);
+    }
+
+    if (state.from) {
+query.from = state.from;
+}
+
+    if (state.to) {
+query.to = state.to;
+}
+
+    if (state.received) {
+query.received = '1';
+}
+
+    return paymentsIndex.url({ query });
+});
 
 // A new range is being built: one date picked, the other not, and no date filter applied yet.
 // Wait for the second date instead of filtering on half a range.
@@ -62,7 +130,9 @@ function onFromChange(): void {
     const year = Number(state.from.slice(0, 4));
 
     // Ignore half typed years (0002, 0020, ...) so focus does not jump while typing.
-    if (!state.from || year < 1900 || state.to) return;
+    if (!state.from || year < 1900 || state.to) {
+return;
+}
 
     nextTick(() => {
         const el = toInput.value?.$el;
@@ -82,7 +152,9 @@ watch(
     () => {
         clearTimeout(debounce);
 
-        if (datePending.value) return;
+        if (datePending.value) {
+return;
+}
 
         debounce = setTimeout(() => {
             router.get(dashboard.url({ query: buildQuery() }), {}, {
@@ -193,9 +265,10 @@ watch(
             </div>
         </div>
         <p v-if="datePending" class="mt-2 text-xs text-muted-foreground">Pick a To date to apply the range.</p>
+        <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
         <label
             for="dashboard-received"
-            class="mt-3 flex w-fit max-w-full cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors"
+            class="flex w-fit max-w-full cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors"
             :class="
                 state.received
                     ? 'border-primary/60 bg-primary/10'
@@ -214,5 +287,14 @@ watch(
                 </span>
             </span>
         </label>
+        <Link
+            v-if="hasActiveFilters"
+            :href="paymentsUrl"
+            class="inline-flex h-9 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+        >
+            See all transactions
+            <ArrowRight class="size-4" />
+        </Link>
+        </div>
     </div>
 </template>
