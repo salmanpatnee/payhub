@@ -58,6 +58,7 @@ type FilterState = {
     from: string;
     to: string;
     search: string;
+    received: boolean;
 };
 
 type PaginatedPayments = {
@@ -180,6 +181,7 @@ const filters = reactive<FilterState>({
     from: props.filters.from || '',
     to: props.filters.to || '',
     search: props.filters.search || '',
+    received: !!props.filters.received,
 });
 
 const hasActiveFilters = computed(() =>
@@ -190,7 +192,8 @@ const hasActiveFilters = computed(() =>
     filters.status !== UNSET ||
     filters.from !== '' ||
     filters.to !== '' ||
-    filters.search !== ''
+    filters.search !== '' ||
+    filters.received
 );
 
 const activeFilterCount = computed(() =>
@@ -203,6 +206,7 @@ const activeFilterCount = computed(() =>
         filters.from !== '',
         filters.to !== '',
         filters.search !== '',
+        filters.received,
     ].filter(Boolean).length
 );
 
@@ -226,14 +230,22 @@ const datePending = computed(
     () => !!filters.from !== !!filters.to && !props.filters.from && !props.filters.to,
 );
 
+// Filters that are set, as query values (the received checkbox is sent as 1).
+function activeQuery(source: FilterState): Record<string, string> {
+    const { received, ...rest } = source;
+    const active = Object.fromEntries(
+        Object.entries(rest).filter(([, v]) => v !== '' && v !== UNSET)
+    ) as Record<string, string>;
+    if (received) active.received = '1';
+    return active;
+}
+
 watch(
     filters,
     (newFilters) => {
         if (datePending.value) return;
 
-        const activeFilters = Object.fromEntries(
-            Object.entries(newFilters).filter(([, v]) => v !== '' && v !== UNSET)
-        );
+        const activeFilters = activeQuery(newFilters);
         router.get(
             paymentsIndex.url({ query: activeFilters }),
             {},
@@ -244,9 +256,7 @@ watch(
 );
 
 const exportUrl = computed((): string => {
-    const activeFilters = Object.fromEntries(
-        Object.entries(filters).filter(([, v]) => v !== '' && v !== UNSET)
-    ) as Record<string, string>;
+    const activeFilters = activeQuery(filters);
     const qs = new URLSearchParams(activeFilters).toString();
     return qs ? `/payments/export?${qs}` : '/payments/export';
 });
@@ -260,6 +270,7 @@ function clearFilters(): void {
     filters.from = '';
     filters.to = '';
     filters.search = '';
+    filters.received = false;
 }
 
 const refreshing = ref(false);
@@ -276,9 +287,7 @@ function refresh(): void {
 }
 
 function goToPage(page: number): void {
-    const activeFilters = Object.fromEntries(
-        Object.entries(filters).filter(([, v]) => v !== '' && v !== UNSET)
-    );
+    const activeFilters = activeQuery(filters);
     router.get(
         paymentsIndex.url({ query: { ...activeFilters, page } }),
         {},
