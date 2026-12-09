@@ -230,6 +230,15 @@ it('success page shows the client name and email', function () {
         );
 });
 
+it('success page always has a paid date, even before the webhook writes paid_at', function () {
+    $payment = Payment::factory()->create(['status' => 'pending', 'paid_at' => null]);
+    $this->get("/pay/{$payment->uuid}/success?redirect_status=succeeded")
+        ->assertInertia(fn ($page) => $page
+            ->component('ClientPayment/Success')
+            ->where('payment.paid_at', fn ($v) => is_string($v) && $v !== '')
+        );
+});
+
 // CLIENT-06: Success redirects to failed when redirect_status is not succeeded
 it('success redirects to failed page when redirect_status is not succeeded', function () {
     $payment = Payment::factory()->create(['status' => 'pending']);
