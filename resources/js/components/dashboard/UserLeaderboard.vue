@@ -64,7 +64,7 @@ function barPct(a: DisplayAmount): number {
 <template>
     <div class="rounded-xl border border-border/70 bg-card p-4 shadow-sm">
         <div class="mb-3 flex items-center justify-between">
-            <h3 class="text-sm font-semibold">User Leaderboard</h3>
+            <h3 class="text-sm font-semibold">Unit Leaderboard</h3>
             <span v-if="props.currency" class="text-[11px] uppercase tracking-wider text-muted-foreground">
                 {{ props.currency }}
             </span>
