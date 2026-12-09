@@ -2,6 +2,7 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, Lock, Save } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
+import { toast } from 'vue-sonner';
 import InputError from '@/components/InputError.vue';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,8 @@ import {
     SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import type { ParsedClient } from '@/lib/parseClientPaste';
+import { handleClientPaste } from '@/lib/parseClientPaste';
 
 type BrandOption = { id: number; name: string };
 type AccountOption = { id: number; account_name?: string; provider: string; currency?: string; supports_pkr?: boolean };
@@ -70,6 +73,17 @@ const form = useForm({
     package:                   props.payment.package ?? '',
     note:                      props.payment.note ?? '',
 });
+
+// Pasting a copied message (e.g. from WhatsApp) into name or email fills name, email and country.
+function onClientPaste(event: ClipboardEvent) {
+    handleClientPaste(event, props.countries, (found: ParsedClient) => {
+        form.client_name = found.name ?? form.client_name;
+        form.client_email = found.email ?? form.client_email;
+        form.country = found.country ?? form.country;
+
+        toast.success('Filled from pasted text', { description: 'Please check the details.' });
+    });
+}
 
 const providerLabel: Record<string, string> = { stripe: 'Stripe', revolut: 'Revolut', square: 'Square', viva: 'Viva', clover: 'Clover', mpgs: 'MPGS', authorizenet: 'Authorize.net', whop: 'Whop', kurv: 'Kurv', nmi: 'NMI', worldpay: 'Worldpay', dodo: 'Dodo' };
 
@@ -256,6 +270,7 @@ function submit() {
                             v-model="form.client_name"
                             type="text"
                             placeholder="Jane Smith"
+                            @paste="onClientPaste"
                         />
                         <InputError class="mt-1" :message="form.errors.client_name" />
                     </div>
@@ -268,6 +283,7 @@ function submit() {
                             v-model="form.client_email"
                             type="email"
                             placeholder="jane@example.com"
+                            @paste="onClientPaste"
                         />
                         <InputError class="mt-1" :message="form.errors.client_email" />
                     </div>
