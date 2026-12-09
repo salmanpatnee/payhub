@@ -46,7 +46,15 @@ const CAPTURE_CSS = `
 .proof-capturing .receipt-row dd:not(.receipt-email),
 .proof-capturing .ref-hero-label { white-space: nowrap !important; }
 .proof-capturing .receipt-row dd { max-width: none !important; }
-.proof-capturing .receipt-row dd.receipt-email { word-break: normal !important; overflow-wrap: anywhere !important; }
+/* The email is the one long value. In the picture it always sits on its own line under its label,
+   unbroken, so the live page and the copy agree on the height (no clipped last row). */
+.proof-capturing .receipt-row { flex-wrap: wrap !important; }
+.proof-capturing .receipt-row dd.receipt-email {
+    flex: 1 1 100% !important;
+    white-space: nowrap !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
+}
 `
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
@@ -68,7 +76,7 @@ async function capture(root: HTMLElement): Promise<Blob> {
             stacked && card
                 ? Math.min(
                       root.scrollHeight,
-                      Math.ceil(card.getBoundingClientRect().bottom - root.getBoundingClientRect().top) + 28,
+                      Math.ceil(card.getBoundingClientRect().bottom - root.getBoundingClientRect().top) + 40,
                   )
                 : root.scrollHeight
 

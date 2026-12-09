@@ -159,7 +159,7 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
                 </div>
                 <div v-if="paidOn" class="receipt-row">
                     <dt><CalendarDays class="receipt-icon" aria-hidden="true" />Date</dt>
-                    <dd class="receipt-email">{{ paidOn }}</dd>
+                    <dd>{{ paidOn }}</dd>
                 </div>
                 <div v-if="payment.service" class="receipt-row">
                     <dt>Service</dt>
