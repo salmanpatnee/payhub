@@ -39,6 +39,14 @@ const CAPTURE_CSS = `
     transition: none !important;
 }
 .proof-capturing .ring, .proof-capturing .tick { stroke-dashoffset: 0 !important; }
+/* The redrawn copy sets text a little wider than the live page, so short texts that fit on the page
+   wrapped or broke mid word on a phone ("Full / Name", "202 / 6"). Keep them on one line. */
+.proof-capturing .trust-row span,
+.proof-capturing .receipt-row dt,
+.proof-capturing .receipt-row dd:not(.receipt-email),
+.proof-capturing .ref-hero-label { white-space: nowrap !important; }
+.proof-capturing .receipt-row dd { max-width: none !important; }
+.proof-capturing .receipt-row dd.receipt-email { word-break: normal !important; overflow-wrap: anywhere !important; }
 `
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
@@ -52,12 +60,24 @@ async function capture(root: HTMLElement): Promise<Blob> {
     await nextFrame()
 
     try {
+        // On a phone the page is one tall column that is stretched to the screen height, which left a
+        // blank band under the receipt. Cut the picture just below the receipt card instead.
+        const card = root.querySelector('.receipt-card')
+        const stacked = window.matchMedia('(max-width: 1023px)').matches
+        const height =
+            stacked && card
+                ? Math.min(
+                      root.scrollHeight,
+                      Math.ceil(card.getBoundingClientRect().bottom - root.getBoundingClientRect().top) + 28,
+                  )
+                : root.scrollHeight
+
         const base = {
             type: 'image/png',
             scale: Math.min(window.devicePixelRatio || 1, 2),
             backgroundColor: '#ffffff',
             width: root.scrollWidth,
-            height: root.scrollHeight,
+            height,
         } as const
 
         const skipIgnored = (node: Node) => !(node instanceof Element && node.hasAttribute(PROOF_IGNORE_ATTR))

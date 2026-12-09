@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3'
 import { CalendarDays, CircleCheck, CreditCard, Mail, User } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import PaymentLayout from '@/layouts/PaymentLayout.vue'
 import { PROOF_IGNORE_ATTR, pageRootFrom, usePaymentProof } from '@/lib/paymentProof'
 
@@ -57,6 +57,13 @@ onMounted(() => {
     failSafe = setTimeout(() => {
         loaderTimedOut.value = true
     }, 20_000)
+
+    // On a phone the brand panel stacks above the result, so the page opens on the panel and hides the
+    // details. Bring the result card into view (screens narrower than the layout's lg breakpoint only).
+    if (window.matchMedia('(max-width: 1023px)').matches) {
+        void nextTick(() => successEl.value?.scrollIntoView({ block: 'start' }))
+    }
+
     void autoProof()
 })
 
@@ -201,6 +208,7 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
     align-items: center;
     text-align: center;
     padding: 0.25rem 0 0.5rem;
+    scroll-margin-top: 0.5rem;
 }
 
 /* ─── Confetti ───────────────────────────────────────── */
@@ -432,9 +440,10 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
 
 .ref-hero-number {
     font-family: 'SFMono-Regular', 'Consolas', 'Liberation Mono', monospace;
-    font-size: 2.5rem;
+    /* Shrinks on a phone: 2.5rem was wider than the card for codes like STSB-001208. */
+    font-size: clamp(1.5rem, 8.5vw, 2.5rem);
     font-weight: 800;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.08em;
     color: #0f172a;
     line-height: 1;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
