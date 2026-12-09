@@ -69,7 +69,7 @@ function onClientPaste(event: ClipboardEvent) {
         form.client_email = found.email ?? form.client_email;
         form.country = found.country ?? form.country;
 
-        toast.success('Filled from pasted text', { description: 'Please check the details.' });
+        toast.success('Filled from pasted text', { description: 'Please check the details.', position: 'bottom-center' });
     });
 }
 
