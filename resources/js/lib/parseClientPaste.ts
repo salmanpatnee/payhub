@@ -72,6 +72,50 @@ function looksLikeName(text: string): boolean {
     return value.split(' ').length <= 4;
 }
 
+/**
+ * One line holding name, email and country in any order around the email, e.g.
+ * "Salman salman@x.com USA" or "Salman USA salman@x.com". Words before the email are the
+ * name (a country at its end is split off); words after it are the country.
+ */
+function splitSingleLine(
+    line: string,
+    email: string,
+    resolveCountry: (value: string) => string | undefined,
+): { name?: string; country?: string } {
+    const at = line.toLowerCase().indexOf(email);
+
+    if (at === -1) {
+        return {};
+    }
+
+    const before = line.slice(0, at).replace(EMAIL_WORD, '').trim();
+    const after = line.slice(at + email.length).trim();
+    const out: { name?: string; country?: string } = {};
+
+    if (after !== '') {
+        out.country = resolveCountry(after);
+    }
+
+    const words = before.split(' ').filter(w => w !== '');
+
+    for (let n = Math.min(3, words.length - 1); n >= 1 && !out.country; n--) {
+        const id = resolveCountry(words.slice(-n).join(' '));
+
+        if (id) {
+            out.country = id;
+            words.splice(words.length - n, n);
+        }
+    }
+
+    const name = words.join(' ');
+
+    if (looksLikeName(name)) {
+        out.name = name;
+    }
+
+    return out;
+}
+
 export function parseClientPaste(text: string, countries: CountryOption[]): ParsedClient {
     const result: ParsedClient = {};
     const countryLookup = buildCountryLookup(countries);
@@ -92,6 +136,16 @@ export function parseClientPaste(text: string, countries: CountryOption[]): Pars
     }
 
     const lines = text.split(/\r?\n/).map(cleanLine).filter(line => line !== '');
+
+    // Mobile keyboards flatten the pasted lines into one ("Salman a@b.com USA"): split around the email.
+    if (result.email && lines.length === 1) {
+        const single = splitSingleLine(lines[0], result.email, resolveCountry);
+
+        if (single.name || single.country) {
+            return { ...result, ...single };
+        }
+    }
+
     const emailIndex = result.email ? lines.findIndex(line => line.toLowerCase().includes(result.email as string)) : -1;
 
     // Country: a labeled line wins, otherwise a line that is just a country name.
@@ -154,6 +208,32 @@ export function parseClientPaste(text: string, countries: CountryOption[]): Pars
     }
 
     return result;
+}
+
+/**
+ * Fallback for mobile keyboards (clipboard chip, voice, some IMEs): they insert the text
+ * without a paste event and flatten the lines, so the field just receives
+ * "Salman a@b.com USA". Runs on `input`, and only acts when the field now holds an email
+ * plus a name or country (so typing a plain email, or a plain name, is never touched).
+ */
+export function handleClientInput(
+    event: Event,
+    countries: CountryOption[],
+    apply: (found: ParsedClient) => void,
+): void {
+    const value = (event.target as HTMLInputElement | null)?.value ?? '';
+
+    if (!value.includes('@')) {
+        return;
+    }
+
+    const found = parseClientPaste(value, countries);
+
+    if (!found.email || (!found.name && !found.country)) {
+        return;
+    }
+
+    apply(found);
 }
 
 /**

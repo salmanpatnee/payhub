@@ -2,7 +2,7 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, ChevronRight, Coins, Lock, Plus } from 'lucide-vue-next';
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import InputError from '@/components/InputError.vue';
 import SearchableSelect from '@/components/SearchableSelect.vue';
@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import type { ParsedClient } from '@/lib/parseClientPaste';
-import { handleClientPaste } from '@/lib/parseClientPaste';
+import { handleClientInput, handleClientPaste } from '@/lib/parseClientPaste';
 import { payLink, type PayLinkSource } from '@/lib/payLink';
 
 type BrandOption = { id: number; name: string };
@@ -63,14 +63,22 @@ const form = useForm({
 });
 
 // Pasting a copied message (e.g. from WhatsApp) into name or email fills name, email and country.
-function onClientPaste(event: ClipboardEvent) {
-    handleClientPaste(event, props.countries, (found: ParsedClient) => {
-        form.client_name = found.name ?? form.client_name;
-        form.client_email = found.email ?? form.client_email;
-        form.country = found.country ?? form.country;
+function applyPasted(found: ParsedClient) {
+    form.client_name = found.name ?? form.client_name;
+    form.client_email = found.email ?? form.client_email;
+    form.country = found.country ?? form.country;
 
-        toast.success('Filled from pasted text', { description: 'Please check the details.', position: 'bottom-center' });
-    });
+    toast.success('Filled from pasted text', { description: 'Please check the details.', position: 'bottom-center' });
+}
+
+function onClientPaste(event: ClipboardEvent) {
+    handleClientPaste(event, props.countries, applyPasted);
+}
+
+// Mobile keyboards can insert the text without a paste event, as one flattened line.
+// Wait a tick so v-model has stored the raw text first, then replace it with the parsed fields.
+function onClientInput(event: Event) {
+    void nextTick(() => handleClientInput(event, props.countries, applyPasted));
 }
 
 const providerLabel: Record<string, string> = { stripe: 'Stripe', revolut: 'Revolut', square: 'Square', viva: 'Viva', clover: 'Clover', mpgs: 'MPGS', authorizenet: 'Authorize.net', whop: 'Whop', kurv: 'Kurv', nmi: 'NMI', worldpay: 'Worldpay', dodo: 'Dodo' };
@@ -389,6 +397,7 @@ function submit() {
                                     placeholder="Jane Smith"
                                     class="h-11 md:h-9"
                                     @paste="onClientPaste"
+                                    @input="onClientInput"
                                 />
                                 <InputError class="mt-1" :message="form.errors.client_name" />
                             </div>
@@ -404,6 +413,7 @@ function submit() {
                                     placeholder="jane@example.com"
                                     class="h-11 md:h-9"
                                     @paste="onClientPaste"
+                                    @input="onClientInput"
                                 />
                                 <InputError class="mt-1" :message="form.errors.client_email" />
                             </div>
