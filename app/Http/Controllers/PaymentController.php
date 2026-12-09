@@ -724,6 +724,8 @@ class PaymentController extends Controller
                 },
                 'paid_at' => $payment->paid_at?->toISOString(),
                 'expires_at' => $payment->expires_at?->toISOString(),
+                'proof_url' => $payment->proof_path ? route('payments.proof', $payment->uuid, false) : null,
+                'proof_uploaded_at' => $payment->proof_uploaded_at?->toISOString(),
             ],
         ]);
     }

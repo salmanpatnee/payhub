@@ -1068,6 +1068,8 @@ class ClientPaymentController extends Controller
                 ...$this->paymentProps($payment),
                 'client_name' => $payment->client_name,
                 'client_email' => $payment->client_email,
+                'paid_at' => $payment->paid_at?->toIso8601String(),
+                'provider_label' => $payment->provider->label(),
             ],
             'brand' => $this->brandProps($payment->brand),
             'provider' => $payment->provider->value,

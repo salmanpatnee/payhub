@@ -18,6 +18,8 @@ import {
     SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import type { ParsedClient } from '@/lib/parseClientPaste';
+import { handleClientPaste } from '@/lib/parseClientPaste';
 import { payLink, type PayLinkSource } from '@/lib/payLink';
 
 type BrandOption = { id: number; name: string };
@@ -59,6 +61,17 @@ const form = useForm({
     package:                   '',
     note:                      '',
 });
+
+// Pasting a copied message (e.g. from WhatsApp) into name or email fills name, email and country.
+function onClientPaste(event: ClipboardEvent) {
+    handleClientPaste(event, props.countries, (found: ParsedClient) => {
+        form.client_name = found.name ?? form.client_name;
+        form.client_email = found.email ?? form.client_email;
+        form.country = found.country ?? form.country;
+
+        toast.success('Filled from pasted text', { description: 'Please check the details.' });
+    });
+}
 
 const providerLabel: Record<string, string> = { stripe: 'Stripe', revolut: 'Revolut', square: 'Square', viva: 'Viva', clover: 'Clover', mpgs: 'MPGS', authorizenet: 'Authorize.net', whop: 'Whop', kurv: 'Kurv', nmi: 'NMI', worldpay: 'Worldpay', dodo: 'Dodo' };
 const currencySymbol: Record<string, string> = { usd: '$', gbp: '£', pkr: 'Rs' };
@@ -375,6 +388,7 @@ function submit() {
                                     autocomplete="off"
                                     placeholder="Jane Smith"
                                     class="h-11 md:h-9"
+                                    @paste="onClientPaste"
                                 />
                                 <InputError class="mt-1" :message="form.errors.client_name" />
                             </div>
@@ -389,6 +403,7 @@ function submit() {
                                     autocomplete="off"
                                     placeholder="jane@example.com"
                                     class="h-11 md:h-9"
+                                    @paste="onClientPaste"
                                 />
                                 <InputError class="mt-1" :message="form.errors.client_email" />
                             </div>

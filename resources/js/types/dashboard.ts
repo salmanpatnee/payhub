@@ -86,7 +86,7 @@ export interface DashboardData {
     revenueTrend: RevenueTrendPoint[];
     funnel: DashboardFunnel;
     brandPerformance: PerformanceRow[];
-    rmLeaderboard: PerformanceRow[];
+    userLeaderboard: PerformanceRow[];
     currencySplit: MoneyByCurrency;
     accountsToday: AccountTodayRow[];
     worklist: { stalePending: WorklistRow[]; highValue: WorklistRow[] };

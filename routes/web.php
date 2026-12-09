@@ -31,6 +31,7 @@ use App\Http\Controllers\MpgsWebhookController;
 use App\Http\Controllers\NmiPaymentController;
 use App\Http\Controllers\NmiWebhookController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PaymentProofController;
 use App\Http\Controllers\RevolutWebhookController;
 use App\Http\Controllers\SquareWebhookController;
 use App\Http\Controllers\StripeHealthController;
@@ -90,7 +91,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:30,1');
     Route::delete('payments/{payment}', [PaymentController::class, 'destroy'])
         ->name('payments.destroy');
-    Route::patch('payments/{payment}/reset-lock', [PaymentController::class, 'resetLock'])
+    Route::get('payments/{payment}/proof', [PaymentProofController::class, 'show'])
+        ->name('payments.proof');
+    Route::patch('payments/{payment}/reset-lock',[PaymentController::class, 'resetLock'])
         ->name('payments.reset-lock')
         ->middleware('throttle:30,1');
 
@@ -422,6 +425,10 @@ Route::get('/pay/{payment}', [ClientPaymentController::class, 'show'])->name('pa
 Route::post('/pay/{payment}/consent', [ClientPaymentController::class, 'storeConsent'])->name('pay.consent');
 Route::get('/pay/{payment}/success', [ClientPaymentController::class, 'success'])->name('pay.success');
 Route::get('/pay/{payment}/failed', [ClientPaymentController::class, 'failed'])->name('pay.failed');
+// Success page screenshot (client browser capture). Refused unless the payment is completed.
+Route::post('/pay/{payment}/proof', [PaymentProofController::class, 'store'])
+    ->middleware('throttle:proof-upload')
+    ->name('pay.proof.store');
 // Same page with a readable reference code (PREFIX-000000 or 000000); the uuid alone resolves the payment, {ref}
 // is ignored. Must stay after success/failed so those words are never taken as a ref. Must end in a digit.
 Route::get('/pay/{payment}/{ref}', [ClientPaymentController::class, 'show'])->where('ref', '[A-Za-z0-9_-]*[0-9]')->name('pay.show.ref');

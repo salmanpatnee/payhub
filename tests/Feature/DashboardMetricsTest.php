@@ -35,12 +35,14 @@ function seedDashboardPayments(): array
     $account = StripeAccount::factory()->create();
     $rm1 = RelationshipManager::factory()->create(['name' => 'RM One']);
     $rm2 = RelationshipManager::factory()->create(['name' => 'RM Two']);
+    $user1 = User::factory()->create(['name' => 'User One']);
+    $user2 = User::factory()->create(['name' => 'User Two']);
 
     $base = ['stripe_account_id' => $account->id];
 
-    Payment::factory()->for($brandA)->create([...$base, 'relationship_manager_id' => $rm1->id, 'amount' => 10000, 'currency' => 'usd', 'status' => 'completed', 'paid_at' => now()]);
-    Payment::factory()->for($brandB)->create([...$base, 'relationship_manager_id' => $rm2->id, 'amount' => 5000, 'currency' => 'usd', 'status' => 'completed', 'paid_at' => now()]);
-    Payment::factory()->for($brandA)->create([...$base, 'relationship_manager_id' => $rm1->id, 'amount' => 8000, 'currency' => 'gbp', 'status' => 'completed', 'paid_at' => now()]);
+    Payment::factory()->for($brandA)->create([...$base, 'user_id' => $user1->id, 'relationship_manager_id' => $rm1->id, 'amount' => 10000, 'currency' => 'usd', 'status' => 'completed', 'paid_at' => now()]);
+    Payment::factory()->for($brandB)->create([...$base, 'user_id' => $user2->id, 'relationship_manager_id' => $rm2->id, 'amount' => 5000, 'currency' => 'usd', 'status' => 'completed', 'paid_at' => now()]);
+    Payment::factory()->for($brandA)->create([...$base, 'user_id' => $user1->id, 'relationship_manager_id' => $rm1->id, 'amount' => 8000, 'currency' => 'gbp', 'status' => 'completed', 'paid_at' => now()]);
     Payment::factory()->for($brandA)->create([...$base, 'amount' => 7000, 'currency' => 'usd', 'status' => 'pending']);
     Payment::factory()->for($brandB)->create([...$base, 'amount' => 3000, 'currency' => 'usd', 'status' => 'failed']);
 
@@ -88,13 +90,13 @@ it('ranks brand performance by completed revenue', function () {
     expect($brands[1]['revenue'])->toBe(['usd' => 5000]);
 });
 
-it('ranks rm leaderboard by completed revenue', function () {
+it('ranks user leaderboard by completed revenue', function () {
     seedDashboardPayments();
 
-    $rms = DashboardMetrics::for([])['rmLeaderboard'];
+    $users = DashboardMetrics::for([])['userLeaderboard'];
 
-    expect($rms[0]['name'])->toBe('RM One');
-    expect($rms[0]['revenue'])->toEqualCanonicalizing(['usd' => 10000, 'gbp' => 8000]);
+    expect($users[0]['name'])->toBe('User One');
+    expect($users[0]['revenue'])->toEqualCanonicalizing(['usd' => 10000, 'gbp' => 8000]);
 });
 
 it('builds a daily revenue trend per currency', function () {
