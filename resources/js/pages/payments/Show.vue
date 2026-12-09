@@ -13,6 +13,7 @@ import PaymentStatusBadge from '@/components/PaymentStatusBadge.vue';
 import { withBase } from '@/lib/basePath';
 import { payLink } from '@/lib/payLink';
 import { Card } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
 type PaymentDetail = {
     uuid: string;
@@ -102,6 +103,8 @@ const frameEventLabels: Record<string, string> = {
     link_expired: 'Payment session expired',
     mount_failed: 'Payment form could not open',
 };
+
+const proofOpen = ref(false);
 
 const props = defineProps<{
     payment: PaymentDetail;
@@ -534,27 +537,34 @@ const labelClass = 'text-[11px] font-semibold uppercase tracking-widest text-mut
                         <p class="mt-1 break-all font-mono text-xs">{{ payment.provider_reference }}</p>
                     </div>
                 </Card>
+
+                <!-- Screenshot of the client's success page (captured in their browser, a convenience copy only) -->
+                <Card v-if="payment.proof_url" class="p-5">
+                    <h2 class="text-lg font-semibold">Proof screenshot</h2>
+                    <button
+                        type="button"
+                        class="group mt-4 block w-full overflow-hidden rounded-md border border-border bg-muted/30 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        aria-label="Open the proof screenshot"
+                        @click="proofOpen = true"
+                    >
+                        <img
+                            :src="withBase(payment.proof_url)"
+                            alt="Screenshot of the client's payment success page"
+                            class="h-36 w-full object-cover object-top transition-opacity group-hover:opacity-90"
+                            loading="lazy"
+                        />
+                    </button>
+                    <div class="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
+                        <span v-if="payment.proof_uploaded_at" class="text-muted-foreground">
+                            Captured {{ formatDateTime(payment.proof_uploaded_at) }}
+                        </span>
+                        <button type="button" class="font-medium text-foreground underline underline-offset-4 hover:no-underline" @click="proofOpen = true">
+                            View full size
+                        </button>
+                    </div>
+                </Card>
             </aside>
         </div>
-
-        <!-- Screenshot of the client's success page (captured in their browser, a convenience copy only) -->
-        <Card v-if="payment.proof_url" class="gap-0 overflow-hidden py-0">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
-                <h2 class="text-lg font-semibold">Client screenshot</h2>
-                <span class="text-xs text-muted-foreground">
-                    Captured from the client's browser<template v-if="payment.proof_uploaded_at"> · {{ formatDateTime(payment.proof_uploaded_at) }}</template>
-                </span>
-            </div>
-            <div class="flex justify-center bg-muted/30 p-4 sm:p-6">
-                <a :href="withBase(payment.proof_url)" target="_blank" rel="noopener">
-                    <img
-                        :src="withBase(payment.proof_url)"
-                        alt="Screenshot of the client's payment success page"
-                        class="max-h-[32rem] w-auto rounded-md border border-border"
-                    />
-                </a>
-            </div>
-        </Card>
 
         <!-- Shared attempt log (admins only; null for everyone else and for providers with no extractor) -->
         <PaymentAttemptLog v-if="attemptLog" :log="attemptLog" />
@@ -729,6 +739,19 @@ const labelClass = 'text-[11px] font-semibold uppercase tracking-widest text-mut
             </div>
         </Card>
     </div>
+
+    <!-- Enlarged client screenshot -->
+    <Dialog v-if="payment.proof_url" v-model:open="proofOpen">
+        <DialogContent class="max-h-[92vh] w-[min(94vw,68rem)] max-w-none overflow-auto p-3 sm:max-w-none">
+            <DialogTitle class="sr-only">Proof screenshot</DialogTitle>
+            <DialogDescription class="sr-only">Screenshot of the client's payment success page.</DialogDescription>
+            <img
+                :src="withBase(payment.proof_url)"
+                alt="Screenshot of the client's payment success page"
+                class="h-auto w-full rounded-md"
+            />
+        </DialogContent>
+    </Dialog>
 
     <ConfirmDeleteDialog
         v-model:open="deleteOpen"

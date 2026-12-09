@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3'
-import { CircleCheck, Mail, User } from 'lucide-vue-next'
+import { CalendarDays, CircleCheck, CreditCard, Mail, User } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import PaymentLayout from '@/layouts/PaymentLayout.vue'
 import { PROOF_IGNORE_ATTR, pageRootFrom, usePaymentProof } from '@/lib/paymentProof'
@@ -15,6 +15,8 @@ const props = defineProps<{
         package: string | null
         client_name: string | null
         client_email: string | null
+        paid_at: string | null
+        provider_label: string | null
     }
     brand: {
         name: string
@@ -28,6 +30,17 @@ const props = defineProps<{
 
 // Screenshot of this page: taken quietly once the payment is confirmed, and again on the button.
 // A convenience copy for PayHub's records and the client; payment status never depends on it.
+// The day the payment was paid (not when it was created), in the client's own time zone.
+const paidOn = computed(() =>
+    props.payment.paid_at
+        ? new Date(props.payment.paid_at).toLocaleString('en-GB', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+          })
+        : null,
+)
+
 const successEl = ref<HTMLElement | null>(null)
 const proofAttr = { [PROOF_IGNORE_ATTR]: '' }
 const { autoDone, auto: autoProof } = usePaymentProof(props.payment.uuid, () =>
@@ -66,6 +79,7 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
 
 <template>
     <PaymentLayout
+        tight
         :brand="props.brand"
         :provider="props.provider"
         :payment="{
@@ -103,9 +117,6 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
             <!-- Heading block -->
             <div class="heading-block">
                 <h1 class="heading-text">Payment Confirmed</h1>
-                <p class="sub-text">
-                    Your payment to <strong>{{ brand.name }}</strong> was processed successfully.
-                </p>
             </div>
 
             <!-- Reference hero — the one thing the client needs to note -->
@@ -114,7 +125,6 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
                 <div class="ref-hero-value">
                     <span class="ref-hero-number">{{ payment.reference_code }}</span>
                 </div>
-                <span class="ref-hero-hint">Keep this number for your records</span>
             </div>
 
             <!-- Receipt details -->
@@ -128,6 +138,10 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
                         </span>
                     </dd>
                 </div>
+                <div v-if="payment.provider_label" class="receipt-row">
+                    <dt><CreditCard class="receipt-icon" aria-hidden="true" />Provider</dt>
+                    <dd>{{ payment.provider_label }}</dd>
+                </div>
                 <div v-if="payment.client_name" class="receipt-row">
                     <dt><User class="receipt-icon" aria-hidden="true" />Full Name</dt>
                     <dd>{{ payment.client_name }}</dd>
@@ -135,6 +149,10 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
                 <div v-if="payment.client_email" class="receipt-row">
                     <dt><Mail class="receipt-icon" aria-hidden="true" />Email Address</dt>
                     <dd class="receipt-email">{{ payment.client_email }}</dd>
+                </div>
+                <div v-if="paidOn" class="receipt-row">
+                    <dt><CalendarDays class="receipt-icon" aria-hidden="true" />Date</dt>
+                    <dd class="receipt-email">{{ paidOn }}</dd>
                 </div>
                 <div v-if="payment.service" class="receipt-row">
                     <dt>Service</dt>
@@ -281,19 +299,6 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
     margin-bottom: 0.45rem;
 }
 
-.sub-text {
-    font-size: 0.875rem;
-    color: #64748b;
-    line-height: 1.6;
-    max-width: 28ch;
-    margin: 0 auto;
-}
-
-.sub-text strong {
-    color: #334155;
-    font-weight: 600;
-}
-
 /* ─── Receipt card ───────────────────────────────────── */
 .receipt-card {
     width: 100%;
@@ -433,13 +438,6 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
     color: #0f172a;
     line-height: 1;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-}
-
-.ref-hero-hint {
-    font-size: 10px;
-    color: #94a3b8;
-    letter-spacing: 0.03em;
-    margin-top: 3px;
 }
 
 /* ─── Do-not-close notice ────────────────────────────── */
