@@ -64,18 +64,18 @@ function barPct(a: DisplayAmount): number {
 <template>
     <div class="rounded-xl border border-border/70 bg-card p-4 shadow-sm">
         <div class="mb-3 flex items-center justify-between">
-            <h3 class="text-sm font-semibold">RM Leaderboard</h3>
+            <h3 class="text-sm font-semibold">User Leaderboard</h3>
             <span v-if="props.currency" class="text-[11px] uppercase tracking-wider text-muted-foreground">
                 {{ props.currency }}
             </span>
         </div>
         <div v-if="displayRows.length === 0" class="flex h-[200px] items-center justify-center text-sm text-muted-foreground">
-            No RM activity in this range.
+            No user activity in this range.
         </div>
         <table v-else class="w-full text-sm">
             <thead>
                 <tr class="text-left text-[11px] uppercase tracking-widest text-muted-foreground">
-                    <th class="pb-2 font-semibold">RM</th>
+                    <th class="pb-2 font-semibold">User</th>
                     <th class="pb-2 text-right font-semibold">Revenue</th>
                     <th class="pb-2 text-right font-semibold">Paid</th>
                     <th class="pb-2 text-right font-semibold">Conv.</th>
