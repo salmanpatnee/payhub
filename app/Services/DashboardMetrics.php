@@ -16,6 +16,7 @@ use App\Models\RelationshipManager;
 use App\Models\RevolutAccount;
 use App\Models\SquareAccount;
 use App\Models\StripeAccount;
+use App\Models\User;
 use App\Models\VivaAccount;
 use App\Models\WhopAccount;
 use Illuminate\Database\Eloquent\Builder;
@@ -64,7 +65,7 @@ class DashboardMetrics
             'revenueTrend' => $this->revenueTrend(),
             'funnel' => $this->funnel(),
             'brandPerformance' => $this->brandPerformance(),
-            'rmLeaderboard' => $this->rmLeaderboard(),
+            'userLeaderboard' => $this->userLeaderboard(),
             'currencySplit' => $this->currencySplit(),
             'accountsToday' => $this->accountsToday(),
             'worklist' => $this->worklist(),
@@ -295,14 +296,14 @@ class DashboardMetrics
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function rmLeaderboard(): array
+    private function userLeaderboard(): array
     {
-        $names = RelationshipManager::query()->pluck('name', 'id');
+        $names = User::query()->pluck('name', 'id');
 
-        return $this->groupedPerformance('relationship_manager_id')
+        return $this->groupedPerformance('user_id')
             ->map(function (array $row) use ($names) {
                 $row['name'] = $row['id'] !== null
-                    ? ($names[$row['id']] ?? "RM #{$row['id']}")
+                    ? ($names[$row['id']] ?? "User #{$row['id']}")
                     : 'Unassigned';
 
                 return $row;
@@ -612,12 +613,12 @@ class DashboardMetrics
             $insights[] = sprintf('%s drives %d%% of completed USD revenue.', $top['name'], $share);
         }
 
-        $rms = $this->rmLeaderboard();
-        $totalRmUsd = collect($rms)->sum(fn (array $r) => $r['revenue']['usd'] ?? 0);
-        if ($totalRmUsd > 0 && ! empty($rms)) {
-            $topRm = $rms[0];
-            $share = round(($topRm['revenue']['usd'] ?? 0) / $totalRmUsd * 100);
-            $insights[] = sprintf('%s generated %d%% of completed USD revenue.', $topRm['name'], $share);
+        $users = $this->userLeaderboard();
+        $totalUserUsd = collect($users)->sum(fn (array $r) => $r['revenue']['usd'] ?? 0);
+        if ($totalUserUsd > 0 && ! empty($users)) {
+            $topUser = $users[0];
+            $share = round(($topUser['revenue']['usd'] ?? 0) / $totalUserUsd * 100);
+            $insights[] = sprintf('%s generated %d%% of completed USD revenue.', $topUser['name'], $share);
         }
 
         if ($kpis['totalCount'] > 0) {

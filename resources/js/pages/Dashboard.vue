@@ -9,7 +9,7 @@ import DashboardFilters from '@/components/dashboard/DashboardFilters.vue';
 import LockedPaymentsTable from '@/components/dashboard/LockedPaymentsTable.vue';
 import KpiCard from '@/components/dashboard/KpiCard.vue';
 import RevenueTrendChart from '@/components/dashboard/RevenueTrendChart.vue';
-import RmLeaderboard from '@/components/dashboard/RmLeaderboard.vue';
+import UserLeaderboard from '@/components/dashboard/UserLeaderboard.vue';
 import { formatMoney } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import type { DashboardData, MoneyByCurrency } from '@/types/dashboard';
@@ -121,7 +121,7 @@ const pendingSublines = computed(() => [`${props.kpis.pendingPipeline.count} lin
             <h2 class="px-1 text-sm font-semibold">Breakdown by brand &amp; rep</h2>
             <div class="grid gap-4 lg:grid-cols-2">
                 <BrandPerformanceChart :rows="brandPerformance" :currency="filters.currency ?? undefined" />
-                <RmLeaderboard :rows="rmLeaderboard" :currency="filters.currency ?? undefined" />
+                <UserLeaderboard :rows="userLeaderboard" :currency="filters.currency ?? undefined" />
             </div>
         </div>
 

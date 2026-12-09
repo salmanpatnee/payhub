@@ -23,6 +23,8 @@ const props = defineProps<{
     provider?: 'stripe' | 'revolut' | 'square' | 'viva' | 'clover' | 'mpgs' | 'authorizenet' | 'whop' | 'kurv' | 'nmi' | 'worldpay' | 'dodo'
     /** Wider content column for pages that embed a third party form (Authorize.net). */
     wide?: boolean
+    /** Less space above the content (result pages). */
+    tight?: boolean
 }>()
 
 function formatAmount(cents: number, currency: string): string {
@@ -167,7 +169,7 @@ return {
         </aside>
 
         <!-- Main content -->
-        <main class="form-panel flex-1 flex flex-col items-center justify-center px-6 py-14 lg:px-14">
+        <main class="form-panel flex-1 flex flex-col items-center px-6 lg:px-14" :class="tight ? 'justify-start pt-4 pb-8' : 'justify-center py-14'">
             <div class="w-full" :class="wide ? 'max-w-2xl' : 'max-w-lg'">
                 <slot />
             </div>

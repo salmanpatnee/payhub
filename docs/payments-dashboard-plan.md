@@ -69,7 +69,7 @@ Goal: answer every management question with the smallest useful surface.
 1. **Revenue Trend** — `VisLine`/`VisArea`, daily, USD/GBP split.
 2. **Conversion Funnel** — horizontal stacked bar (Created → Pending → Completed, leakage = Failed/Expired). *Highest-leverage view.*
 3. **Brand Performance** — horizontal `VisStackedBar`, sorted desc, click-to-filter.
-4. **RM Leaderboard** — bar + sortable table (revenue, count, avg, conversion %).
+4. **Unit Leaderboard** — bar + sortable table (revenue, count, avg, conversion %).
 5. **Currency Split** — `VisDonut` (USD vs GBP).
 6. **Stale-Pending / High-Value Worklist** — shadcn tables (no chart lib).
 
@@ -137,7 +137,7 @@ Legend: ✅ Done · 🚧 In progress · ⬜ Not started
 | Chart: Revenue Trend | ✅ | Unovis line/area, USD+GBP |
 | Chart: Conversion Funnel | ✅ | CSS horizontal bars |
 | Chart: Brand Performance | ✅ | Ranked bars |
-| Chart: RM Leaderboard | ✅ | Bar + table |
+| Chart: Unit Leaderboard | ✅ | Bar + table |
 | Chart: Currency Donut | ✅ | Unovis donut |
 | Table: Stale-Pending / High-Value worklist | ✅ | |
 | Auto-insight strip | ✅ | Server-computed sentences |

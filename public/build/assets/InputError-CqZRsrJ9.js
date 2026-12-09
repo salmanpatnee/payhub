@@ -1,0 +1,1 @@
+import{$ as e,C as t,R as n,St as r,c as i,g as a,y as o}from"./vue.runtime.esm-bundler-B4W-m4N-.js";var s={class:`text-sm text-red-600 dark:text-red-500`},c=t({__name:`InputError`,props:{message:{}},setup(t){return(c,l)=>e((n(),o(`div`,null,[a(`p`,s,r(t.message),1)],512)),[[i,t.message]])}});export{c as t};

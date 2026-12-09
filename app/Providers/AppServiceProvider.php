@@ -55,7 +55,13 @@ class AppServiceProvider extends ServiceProvider
             $request->ip()
         ));
 
-        RateLimiter::for('clover-charge', fn (Request $request): Limit => Limit::perHour(10)->by(
+        // Success page screenshot upload: per payment (uuid), plus the page retries while the
+        // webhook is still pending, so the ceiling leaves room for that.
+        RateLimiter::for('proof-upload', fn (Request $request): Limit => Limit::perMinute(20)->by(
+            $request->route('payment') ?? $request->ip()
+        ));
+
+        RateLimiter::for('clover-charge',fn (Request $request): Limit => Limit::perHour(10)->by(
             $request->route('payment') ?? $request->ip()
         ));
 

@@ -1068,6 +1068,10 @@ class ClientPaymentController extends Controller
                 ...$this->paymentProps($payment),
                 'client_name' => $payment->client_name,
                 'client_email' => $payment->client_email,
+                // The page is the proof of payment, so it always shows a date: when the webhook
+                // has not written paid_at yet, use now (same day as the payment in practice).
+                'paid_at' => ($payment->paid_at ?? now())->toIso8601String(),
+                'provider_label' => $payment->provider->label(),
             ],
             'brand' => $this->brandProps($payment->brand),
             'provider' => $payment->provider->value,

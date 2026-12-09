@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3'
-import { CircleCheck, Mail, User } from 'lucide-vue-next'
+import { CalendarDays, CircleCheck, CreditCard, Mail, User } from 'lucide-vue-next'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import PaymentLayout from '@/layouts/PaymentLayout.vue'
+import { PROOF_IGNORE_ATTR, pageRootFrom, usePaymentProof } from '@/lib/paymentProof'
 
 const props = defineProps<{
     payment: {
@@ -13,6 +15,8 @@ const props = defineProps<{
         package: string | null
         client_name: string | null
         client_email: string | null
+        paid_at: string | null
+        provider_label: string | null
     }
     brand: {
         name: string
@@ -23,6 +27,49 @@ const props = defineProps<{
     }
     provider?: 'stripe' | 'revolut' | 'square' | 'viva' | 'clover' | 'mpgs' | 'authorizenet' | 'whop' | 'kurv' | 'nmi' | 'worldpay' | 'dodo'
 }>()
+
+// Screenshot of this page: taken quietly once the payment is confirmed, and again on the button.
+// A convenience copy for PayHub's records and the client; payment status never depends on it.
+// The day the payment was paid (not when it was created), in the client's own time zone.
+const paidOn = computed(() =>
+    props.payment.paid_at
+        ? new Date(props.payment.paid_at).toLocaleString('en-GB', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+          })
+        : null,
+)
+
+const successEl = ref<HTMLElement | null>(null)
+const proofAttr = { [PROOF_IGNORE_ATTR]: '' }
+const { autoDone, auto: autoProof } = usePaymentProof(props.payment.uuid, () =>
+    pageRootFrom(successEl.value),
+)
+
+// Notice under the receipt while the screenshot is taken. It also lifts
+// after 20 seconds, for example when the webhook is slow and the upload is still waiting.
+const loaderTimedOut = ref(false)
+const showLoader = computed(() => !autoDone.value && !loaderTimedOut.value)
+let failSafe: ReturnType<typeof setTimeout> | undefined
+
+onMounted(() => {
+    failSafe = setTimeout(() => {
+        loaderTimedOut.value = true
+    }, 20_000)
+
+    // On a phone the brand panel stacks above the result, so the page opens on the panel and hides the
+    // details. Bring the result card into view (screens narrower than the layout's lg breakpoint only).
+    if (window.matchMedia('(max-width: 1023px)').matches) {
+        void nextTick(() => successEl.value?.scrollIntoView({ block: 'start' }))
+    }
+
+    void autoProof()
+})
+
+onBeforeUnmount(() => {
+    clearTimeout(failSafe)
+})
 
 // 16 confetti particles — static positions computed once
 const particles = Array.from({ length: 16 }, (_, i) => ({
@@ -39,6 +86,7 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
 
 <template>
     <PaymentLayout
+        tight
         :brand="props.brand"
         :provider="props.provider"
         :payment="{
@@ -53,7 +101,7 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
     >
         <Head :title="`Payment received — ${props.brand.name}`" />
 
-        <div class="success-root">
+        <div ref="successEl" class="success-root">
 
             <!-- Confetti burst — radiates from checkmark centre -->
             <div class="confetti-stage" aria-hidden="true">
@@ -76,9 +124,6 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
             <!-- Heading block -->
             <div class="heading-block">
                 <h1 class="heading-text">Payment Confirmed</h1>
-                <p class="sub-text">
-                    Your payment to <strong>{{ brand.name }}</strong> was processed successfully.
-                </p>
             </div>
 
             <!-- Reference hero — the one thing the client needs to note -->
@@ -87,7 +132,6 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
                 <div class="ref-hero-value">
                     <span class="ref-hero-number">{{ payment.reference_code }}</span>
                 </div>
-                <span class="ref-hero-hint">Keep this number for your records</span>
             </div>
 
             <!-- Receipt details -->
@@ -101,6 +145,10 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
                         </span>
                     </dd>
                 </div>
+                <div v-if="payment.provider_label" class="receipt-row">
+                    <dt><CreditCard class="receipt-icon" aria-hidden="true" />Provider</dt>
+                    <dd>{{ payment.provider_label }}</dd>
+                </div>
                 <div v-if="payment.client_name" class="receipt-row">
                     <dt><User class="receipt-icon" aria-hidden="true" />Full Name</dt>
                     <dd>{{ payment.client_name }}</dd>
@@ -108,6 +156,10 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
                 <div v-if="payment.client_email" class="receipt-row">
                     <dt><Mail class="receipt-icon" aria-hidden="true" />Email Address</dt>
                     <dd class="receipt-email">{{ payment.client_email }}</dd>
+                </div>
+                <div v-if="paidOn" class="receipt-row">
+                    <dt><CalendarDays class="receipt-icon" aria-hidden="true" />Date</dt>
+                    <dd>{{ paidOn }}</dd>
                 </div>
                 <div v-if="payment.service" class="receipt-row">
                     <dt>Service</dt>
@@ -118,6 +170,29 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
                     <dd>{{ payment.package }}</dd>
                 </div>
             </dl>
+
+            <!-- Do-not-close notice while the screenshot is taken; left out of the screenshot itself -->
+            <Transition name="proof-notice">
+                <div
+                    v-if="showLoader"
+                    class="proof-notice-wrap"
+                    v-bind="proofAttr"
+                    :style="{ '--accent': brand.primary_color }"
+                >
+                    <div class="proof-notice" role="status" aria-live="polite">
+                        <div class="notice-row">
+                            <svg class="notice-spinner" viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+                                <path d="M12 3a9 9 0 1 0 9 9" />
+                            </svg>
+                            <div class="notice-text">
+                                <p class="notice-lead">Finalizing your payment…</p>
+                                <p class="notice-warn">Please don't close this tab yet.</p>
+                            </div>
+                        </div>
+                        <div class="notice-line" aria-hidden="true"><i></i></div>
+                    </div>
+                </div>
+            </Transition>
 
         </div>
     </PaymentLayout>
@@ -133,6 +208,7 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
     align-items: center;
     text-align: center;
     padding: 0.25rem 0 0.5rem;
+    scroll-margin-top: 0.5rem;
 }
 
 /* ─── Confetti ───────────────────────────────────────── */
@@ -229,19 +305,6 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
     color: #0f172a;
     line-height: 1.15;
     margin-bottom: 0.45rem;
-}
-
-.sub-text {
-    font-size: 0.875rem;
-    color: #64748b;
-    line-height: 1.6;
-    max-width: 28ch;
-    margin: 0 auto;
-}
-
-.sub-text strong {
-    color: #334155;
-    font-weight: 600;
 }
 
 /* ─── Receipt card ───────────────────────────────────── */
@@ -377,19 +440,103 @@ const particles = Array.from({ length: 16 }, (_, i) => ({
 
 .ref-hero-number {
     font-family: 'SFMono-Regular', 'Consolas', 'Liberation Mono', monospace;
-    font-size: 2.5rem;
+    /* Shrinks on a phone: 2.5rem was wider than the card for codes like STSB-001208. */
+    font-size: clamp(1.5rem, 8.5vw, 2.5rem);
     font-weight: 800;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.08em;
     color: #0f172a;
     line-height: 1;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
-.ref-hero-hint {
-    font-size: 10px;
-    color: #94a3b8;
-    letter-spacing: 0.03em;
-    margin-top: 3px;
+/* ─── Do-not-close notice ────────────────────────────── */
+.proof-notice-wrap {
+    --accent: #0f766e;
+    width: 100%;
+    max-height: 120px;
+    overflow: hidden;
+    margin-bottom: 1.25rem;
+}
+
+.proof-notice {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    animation: noticeRise 0.5s ease-out both;
+}
+
+.notice-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+
+.notice-spinner {
+    width: 26px;
+    height: 26px;
+    flex: none;
+    stroke: var(--accent);
+    animation: noticeSpin 0.9s linear infinite;
+}
+
+.notice-text {
+    text-align: left;
+}
+
+.notice-lead {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: #64748b;
+}
+
+.notice-warn {
+    margin: 1px 0 0;
+    font-size: 1.05rem;
+    line-height: 1.3;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: #0f172a;
+}
+
+.notice-line {
+    height: 2px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+}
+
+.notice-line i {
+    display: block;
+    width: 30%;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+    animation: noticeSweep 1.5s ease-in-out infinite;
+}
+
+.proof-notice-leave-active {
+    transition: max-height 0.4s ease, opacity 0.3s ease, margin 0.4s ease;
+}
+.proof-notice-leave-to {
+    max-height: 0;
+    opacity: 0;
+    margin-bottom: 0;
+}
+
+@keyframes noticeSpin { to { transform: rotate(360deg); } }
+@keyframes noticeRise {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: none; }
+}
+@keyframes noticeSweep {
+    0%   { transform: translateX(-110%); }
+    100% { transform: translateX(300%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .notice-spinner, .notice-line i { animation-duration: 3s; }
 }
 
 /* ─── Shared keyframes ───────────────────────────────── */
