@@ -10,6 +10,7 @@ import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
 import PaymentAttemptLog, { type PaymentAttemptLogData } from '@/components/payments/PaymentAttemptLog.vue';
 import PaymentProviderBadge from '@/components/PaymentProviderBadge.vue';
 import PaymentStatusBadge from '@/components/PaymentStatusBadge.vue';
+import { withBase } from '@/lib/basePath';
 import { payLink } from '@/lib/payLink';
 import { Card } from '@/components/ui/card';
 
@@ -38,6 +39,9 @@ type PaymentDetail = {
     expires_at: string | null;
     /** Admin only: when the card attempt lock ends, or null when not locked. */
     card_locked_until: string | null;
+    /** Screenshot of the client's success page, or null when none was captured. */
+    proof_url: string | null;
+    proof_uploaded_at: string | null;
 };
 
 type AttemptRow = {
@@ -532,6 +536,25 @@ const labelClass = 'text-[11px] font-semibold uppercase tracking-widest text-mut
                 </Card>
             </aside>
         </div>
+
+        <!-- Screenshot of the client's success page (captured in their browser, a convenience copy only) -->
+        <Card v-if="payment.proof_url" class="gap-0 overflow-hidden py-0">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
+                <h2 class="text-lg font-semibold">Client screenshot</h2>
+                <span class="text-xs text-muted-foreground">
+                    Captured from the client's browser<template v-if="payment.proof_uploaded_at"> · {{ formatDateTime(payment.proof_uploaded_at) }}</template>
+                </span>
+            </div>
+            <div class="flex justify-center bg-muted/30 p-4 sm:p-6">
+                <a :href="withBase(payment.proof_url)" target="_blank" rel="noopener">
+                    <img
+                        :src="withBase(payment.proof_url)"
+                        alt="Screenshot of the client's payment success page"
+                        class="max-h-[32rem] w-auto rounded-md border border-border"
+                    />
+                </a>
+            </div>
+        </Card>
 
         <!-- Shared attempt log (admins only; null for everyone else and for providers with no extractor) -->
         <PaymentAttemptLog v-if="attemptLog" :log="attemptLog" />

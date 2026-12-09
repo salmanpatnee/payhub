@@ -30,6 +30,7 @@ class Payment extends Model
         'nmi_order_id', 'nmi_transaction_id', 'nmi_first_attempt_at', 'nmi_last_attempt_at',
         'worldpay_payment_id', 'worldpay_charge_started_at', 'worldpay_last_lookup_at',
         'card_locked_until', 'card_attempts_since',
+        'proof_path', 'proof_uploaded_at',
     ];
 
     protected static function boot(): void
@@ -106,6 +107,7 @@ class Payment extends Model
             'worldpay_last_lookup_at' => 'datetime',
             'card_locked_until' => 'datetime',
             'card_attempts_since' => 'datetime',
+            'proof_uploaded_at' => 'datetime',
         ];
     }
 

@@ -1,0 +1,1 @@
+import{_ as e}from"./app-DvyldoBt.js";function t(t){let n=t.reference_slug?`/${t.reference_slug}`:``,r=t.short_code?`/p/${t.short_code}${n}`:`/pay/${t.uuid}${n}`;return`${window.location.origin}${e(r)}`}export{t};

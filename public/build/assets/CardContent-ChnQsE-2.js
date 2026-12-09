@@ -1,0 +1,1 @@
+import{C as e,R as t,V as n,_t as r,y as i,yt as a}from"./vue.runtime.esm-bundler-B4W-m4N-.js";import{i as o}from"./Primitive-B7UhHOpx.js";var s=e({__name:`CardContent`,props:{class:{type:[Boolean,null,String,Object,Array]}},setup(e){let s=e;return(e,c)=>(t(),i(`div`,{"data-slot":`card-content`,class:a(r(o)(`px-6`,s.class))},[n(e.$slots,`default`)],2))}});export{s as t};
