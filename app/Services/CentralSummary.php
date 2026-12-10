@@ -6,6 +6,7 @@ use App\Models\Payment;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Read only summary of payments for the central dashboard (contract v1,
@@ -85,12 +86,59 @@ class CentralSummary
             'from' => $from?->toIso8601String(),
             'to' => $to?->toIso8601String(),
             'links' => $links,
+            'customers' => $this->customers($from, $to),
             'money' => [
                 'completed' => $this->perCurrency($paid->pluck('cents', 'currency')),
                 'paid_count' => (int) $paid->sum('paid'),
                 'pending' => $this->perCurrency($pending),
             ],
         ];
+    }
+
+    /**
+     * Customers with a completed payment paid inside the window, counted once each.
+     * Key is the trimmed, lowercased client email (there is no customer id). New =
+     * first ever completed payment is inside the window; existing = it was before.
+     * Counts only, nothing personal leaves this method.
+     *
+     * @return array{new: int, existing: int}
+     */
+    private function customers(?CarbonImmutable $from, ?CarbonImmutable $to): array
+    {
+        $format = 'Y-m-d H:i:s';
+        $appTimezone = config('app.timezone');
+        $start = $from?->setTimezone($appTimezone)->format($format);
+        $end = $to?->setTimezone($appTimezone)->format($format);
+
+        $inside = ['paid_at is not null'];
+        $bindings = [];
+        if ($start !== null) {
+            $inside[] = 'paid_at >= ?';
+            $bindings[] = $start;
+        }
+        if ($end !== null) {
+            $inside[] = 'paid_at < ?';
+            $bindings[] = $end;
+        }
+
+        $perCustomer = Payment::query()
+            ->where('status', 'completed')
+            ->whereNotNull('paid_at')
+            ->whereRaw("trim(coalesce(client_email, '')) <> ''")
+            ->selectRaw('min(paid_at) as first_paid')
+            ->groupByRaw('lower(trim(client_email))')
+            ->havingRaw('sum(case when '.implode(' and ', $inside).' then 1 else 0 end) > 0', $bindings);
+
+        $totals = DB::query()->fromSub($perCustomer, 'customers');
+
+        $row = $start === null
+            ? $totals->selectRaw('count(*) as total, count(*) as new_count')->first()
+            : $totals->selectRaw('count(*) as total, sum(case when first_paid >= ? then 1 else 0 end) as new_count', [$start])->first();
+
+        $total = (int) ($row->total ?? 0);
+        $new = (int) ($row->new_count ?? 0);
+
+        return ['new' => $new, 'existing' => $total - $new];
     }
 
     private function between(Builder $query, string $column, ?CarbonImmutable $from, ?CarbonImmutable $to): Builder

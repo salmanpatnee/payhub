@@ -48,6 +48,8 @@ See the sample file for a full example.
 | `links.total` | Payment links created in the window. |
 | `links.pending`, `completed`, `failed`, `cancelled` | The same links split by their current status. They add up to `total`. `failed` means status `failed` only. A declined card attempt does not make a link `failed`. |
 | `links.expired` | Pending links whose expiry time has passed. This is a part of `pending`, not extra. |
+| `customers.new` | Customers whose first ever completed payment was paid inside the window. |
+| `customers.existing` | Customers who had a completed payment before the window and at least one inside it. Always 0 for `all_time`. |
 | `money.completed.<currency>` | Money actually paid in the window, in whole cents (1500 means 15.00). Includes links created earlier. |
 | `money.paid_count` | How many payments were paid in the window. |
 | `money.pending.<currency>` | Money on pending links created in the window, in whole cents. |
@@ -59,6 +61,7 @@ Currency keys are lowercase: `usd`, `gbp`, `pkr`. All three are always present, 
 - **Links and money use different dates.** Links are placed by when they were created. Money is placed by when it was paid. A link made yesterday and paid today counts in yesterday's `links` and in today's `money.completed`. So `links.completed` and `money.paid_count` for the same window can differ.
 - **Never add currencies together.** Sum each currency on its own across deployments.
 - **A link is not an attempt or a payment.** Each link is one row. A client may try several times on the same link. Attempts are not in v1.
+- **Customers are whole numbers, once each.** A customer is the client email, trimmed and lowercased (PayHub has no customer id). Only customers with a completed payment paid inside the window count, placed by paid time like money. Payments with no email and deleted payments are skipped. The same customer can be `new` in one window and `existing` in a bigger or later one, so do not add `customers` across windows. Across deployments the same person may be counted once per deployment. Counts only, never emails.
 - **Deleted payments are not counted.**
 - **Adding up deployments:** add `links.*` and each currency's cents across the latest good reply of each deployment. Each reply is a full recount, so nothing is added over time.
 
