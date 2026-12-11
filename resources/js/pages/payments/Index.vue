@@ -139,21 +139,6 @@ const visibleColumns = useLocalStorage<Record<string, boolean>>(
     { mergeDefaults: true },
 );
 
-// The # column is always visible; the Actions column only for non-read-only
-// roles. The Provider and Account columns are excluded for roles that cannot
-// view the Stripe account, so the skeleton/colspan count always matches the
-// rendered columns.
-const visibleColumnCount = computed(
-    () =>
-        1 +
-        (props.readOnly ? 0 : 1) +
-        COLUMN_DEFS.filter(
-            (c) =>
-                visibleColumns.value[c.key] &&
-                (c.key !== 'provider' || props.canViewStripeAccount),
-        ).length,
-);
-
 defineOptions({
     layout: {
         breadcrumbs: [
