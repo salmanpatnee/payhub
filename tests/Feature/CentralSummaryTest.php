@@ -66,6 +66,27 @@ it('returns link counts and money for each window', function () {
         ->assertJsonPath('windows.this_month.links.total', 4);
 });
 
+it('counts new and existing customers once each, by email', function () {
+    $paid = fn (string $email, string $paidAt, string $status = 'completed') => Payment::factory()->create([
+        'status' => $status, 'client_email' => $email, 'currency' => 'usd', 'amount' => 100, 'paid_at' => $paidAt,
+    ]);
+
+    $paid('new@example.com', '2026-10-26 03:00:00');
+    $paid('NEW@example.com ', '2026-10-26 04:00:00'); // same customer, other case and a space
+    $paid('old@example.com', '2026-09-01 03:00:00');
+    $paid('old@example.com', '2026-10-26 05:00:00'); // existing today
+    $paid('gone@example.com', '2026-08-01 03:00:00'); // paid only before the window
+    $paid('failed@example.com', '2026-10-26 03:00:00', 'failed');
+    Payment::factory()->create(['status' => 'completed', 'client_email' => null, 'paid_at' => '2026-10-26 03:00:00']);
+
+    $response = centralGet()->assertOk()
+        ->assertJsonPath('windows.today.customers', ['new' => 1, 'existing' => 1])
+        ->assertJsonPath('windows.this_month.customers', ['new' => 1, 'existing' => 1])
+        ->assertJsonPath('windows.all_time.customers', ['new' => 3, 'existing' => 0]);
+
+    expect($response->getContent())->not->toContain('example.com');
+});
+
 it('cuts windows in the central timezone whatever the app timezone is', function () {
     // 2026-10-25 18:30 UTC is 23:30 Karachi on the 25th: outside today (26th). 19:30 UTC is 00:30 on the 26th: inside.
     Payment::factory()->create(['status' => 'completed', 'currency' => 'usd', 'amount' => 100, 'paid_at' => '2026-10-25 18:30:00']);

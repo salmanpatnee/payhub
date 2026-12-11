@@ -12,6 +12,7 @@
             "from": null,
             "to": null,
             "links": { "total": 412, "pending": 63, "completed": 301, "failed": 22, "cancelled": 26, "expired": 14 },
+            "customers": { "new": 120, "existing": 0 },
             "money": {
                 "completed": { "usd": 18452000, "gbp": 3120500, "pkr": 0 },
                 "paid_count": 301,
@@ -22,6 +23,7 @@
             "from": "2026-10-26T00:00:00+05:00",
             "to": "2026-10-27T00:00:00+05:00",
             "links": { "total": 9, "pending": 4, "completed": 4, "failed": 1, "cancelled": 0, "expired": 0 },
+            "customers": { "new": 2, "existing": 3 },
             "money": {
                 "completed": { "usd": 640000, "gbp": 0, "pkr": 0 },
                 "paid_count": 5,
@@ -32,6 +34,7 @@
             "from": "2026-10-01T00:00:00+05:00",
             "to": "2026-11-01T00:00:00+05:00",
             "links": { "total": 96, "pending": 17, "completed": 71, "failed": 4, "cancelled": 4, "expired": 3 },
+            "customers": { "new": 31, "existing": 40 },
             "money": {
                 "completed": { "usd": 4120000, "gbp": 610000, "pkr": 0 },
                 "paid_count": 74,
@@ -42,6 +45,7 @@
             "from": "2026-09-27T00:00:00+05:00",
             "to": "2026-10-27T00:00:00+05:00",
             "links": { "total": 118, "pending": 20, "completed": 88, "failed": 5, "cancelled": 5, "expired": 4 },
+            "customers": { "new": 34, "existing": 38 },
             "money": {
                 "completed": { "usd": 5230000, "gbp": 780000, "pkr": 0 },
                 "paid_count": 90,
