@@ -60,15 +60,47 @@ Technically it fits (hosted checkout by redirect, signed webhook, payment lookup
 
 ## Embedded checkout (inline)
 
-Yes, Dodo has it. Read from `developer-resources/inline-checkout` (and `overlay-checkout`).
-- How: create the session on the server, then the page loads the `dodopayments-checkout` SDK (npm or jsDelivr CDN), calls `DodoPayments.Initialize({mode, displayType: 'inline', onEvent})`, then `DodoPayments.Checkout.open({checkoutUrl, elementId})`. Dodo renders its own iframe in our container. Call `Checkout.close()` when the page unmounts.
-- The customer first enters email, country and (where needed) ZIP, so tax and methods can be worked out. Then the card, wallets or local methods show. Prefill is possible, but the doc says the frame asks for these first; whether we can hide them was not checked.
-- Rules from Dodo: we must show the complete frame including the footer (legal text), an item description, and subtotal, tax and total with currency. We cannot hide the footer.
-- Events (`onEvent`): `checkout.opened`, `form_ready`, `breakdown` (subTotal, discount, tax, total, finalTotal in cents), `customer_details_submitted`, `pay_button_clicked`, `redirect`, `error`, `link_expired`. Options: `showTimer`, `showSecurityBadge`, `manualRedirect`, `payButtonText`, font settings, `compactFooter`.
-- **Never trust these browser events for status** (PayHub rule). Status still comes from the signed webhook only.
-- **Apple Pay on inline needs domain verification**: download Dodo's association file from Settings > Payment Methods > Apple Pay > Manage domains, then register our domain. Apple allows one file per domain, and PayHub already gives that file to Square or Revolut (`APPLE_PAY_PROVIDER`). So Apple Pay in embed mode would clash. Hosted redirect does not need it. Apple Pay is not available in overlay mode.
-- CSP: the Dodo script and frame hosts must be added only on this pay page (exact hosts not checked; sandbox frame host is `test.checkout.dodopayments.com`).
-- Compared with redirect: embed keeps the customer on our page and looks like Whop embed, but adds CSP and Apple Pay work and a Dodo footer on our page. Redirect is the safer first version.
+Researched again 2026-12-05 (Dodo docs pages `developer-resources/inline-checkout`, `overlay-checkout`, `features/single-page-checkout`, `features/payment-methods/digital-wallets`, read as markdown, plus Context7). Not tested in a browser yet.
+
+**Verdict: it fits PayHub's rules, but it is a bigger job than redirect and Apple Pay is the catch.** Status can stay webhook only. Recommend keeping redirect as the default and adding embed later as an option per account (like Whop's `checkout_mode`), only if the client look matters.
+
+How it works
+- The server still creates the session (`POST /checkouts`, same code as today). The pay page then loads `dodopayments-checkout` (npm, or `https://cdn.jsdelivr.net/npm/dodopayments-checkout@latest/dist/index.js`), calls `DodoPayments.Initialize({mode: 'test'|'live', displayType: 'inline', onEvent})`, then `DodoPayments.Checkout.open({checkoutUrl, elementId, options})`. Dodo draws its own iframe in our `<div>`. `Checkout.close()` on unmount. Options: `showTimer`, `showSecurityBadge`, `manualRedirect`, `payButtonText`, `fontSize`, `fontWeight`, `compactFooter` (SDK 2.2.0+).
+- Overlay (modal) is simpler but has **no Apple Pay**. Inline is the only embed with Apple Pay.
+- Same product setup as redirect: Pay What You Want, tax inclusive, one per currency. The session `amount`, `billing_currency` and `metadata` do not change, so amount rules and the webhook amount check stay as they are.
+- The frame first asks for email, country and ZIP where tax needs it. Details set on the session are locked, like redirect (`allow_customer_editing_*` flags exist). With single page checkout the frame shows email, wallets, method list and Pay Now on one page, `minimal_address` is on by default. Whether the email and country fields can be fully hidden: not checked, Dodo says prefill only.
+
+Status and return (the PayHub rule holds)
+- Dodo says it plainly: do not rely on inline events for payment success or failure; use webhooks as the main source and poll your own server as a fallback. That is exactly the current `PayDodo.vue` design (poll `/pay/{uuid}/dodo/status`).
+- Events (`onEvent`): `checkout.opened`, `form_ready`, `breakdown` (prices and tax, use `finalTotal`), `customer_details_submitted`, `pay_button_clicked`, `redirect` (for example to a bank page), `error`, `link_expired`, `payment_method_selected` (SDK 2.1.1+). With `manualRedirect: true` it also emits `checkout.status` (payment outcome) and `checkout.redirect_requested` (URL to open). All of these are browser hints only; use them to show "We are confirming your payment" and start the poll, never to set status.
+- After payment Dodo still sends the customer to `return_url` with the same query unless `manualRedirect` is on or `redirect_immediately` is used. The existing return handling (paid, failed, cancelled) would still be needed, or we use `manualRedirect` and handle it in the page.
+- 3DS: handled by Dodo inside or from the frame (the `checkout.redirect` event covers bank pages). Staging already proved 3DS on the hosted page; the embed was not tried.
+- Failed attempt: on the hosted page Dodo shows "Payment Failed" and takes no retry on the same session (staging, 2026-12-05). Whether the inline frame lets the customer retry on the same session is **not checked**. If it behaves the same, keep our existing replace-the-session step before each new Pay now.
+
+Rules Dodo puts on the page
+- Show the full frame including the footer (Dodo legal text, terms of sale, privacy). Cannot hide it. Also show an item description, subtotal, tax and total with currency (use `checkout.breakdown`), and a refund policy link if ours differs. Our consent box and Terms, Refund and Privacy links stay.
+- The page shows Dodo as the seller, so brand pages will show Dodo text. Same as redirect, but visible on our own page.
+
+Apple Pay, Google Pay
+- Google Pay and cards work in both inline and overlay with no domain setup.
+- **Apple Pay on inline needs our domain verified in Dodo** (Settings > Payment Methods > Apple Pay > Manage domains: download file, register domain, host it at `https://<domain>/.well-known/apple-developer-merchantid-domain-association`, HTTPS, no redirects, `Content-Type` `application/octet-stream` or `text/plain`, then Verify). Hosted redirect needs none.
+- **Clash:** Apple allows one file per domain and PayHub gives it to Square or Revolut (`APPLE_PAY_PROVIDER`, served by `AppleDomainAssociationController`, never a static copy in `public/.well-known`). A deployment cannot serve both Dodo's file and Square's. So on a site where Square or Revolut owns Apple Pay, Dodo embed would have no Apple Pay (cards and Google Pay still work). Possible fix: add `dodo` as a third owner (`resources/apple-pay/dodo`) for a site that has no Square or Revolut Apple Pay. My inference: Apple's file is tied to one merchant identity, so two files cannot share the same path; confirm with Dodo whether their file can sit beside another provider's.
+- Folder installs (such as `/payhub` on a shared domain) cannot serve the root `.well-known` path from the app; the file must be copied by hand to the domain root (see root `AGENTS.md`).
+
+Security and CSP
+- PCI: Dodo says the frame handles all card data with no extra certification for us. Likely SAQ A, same as redirect (my inference, ask Dodo).
+- CSP: not documented on the pages read. Expect to add Dodo's script host (jsDelivr if we use the CDN, or none if we bundle the npm package), and `frame-src` plus `connect-src` for the checkout host (`test.checkout.dodopayments.com` in test; the live host was not read). Add them only on the Dodo pay page, like NMI and Whop. Find the exact hosts by opening the embed in a browser with the console open, or ask Dodo.
+
+Work needed in PayHub (rough)
+- New `checkout_mode` on `dodo_accounts` (`redirect` or `embed`), a migration and admin form field, as Whop did.
+- `PayDodo.vue`: embed branch that mounts the frame after consent, shows the required totals, listens to events, starts the existing poll; keep the "Check my payment" safety net.
+- `SecurityHeaders`: Dodo hosts for embed accounts only. Apple Pay owner option if wanted.
+- Pest tests for the CSP and the account mode; the webhook, guard and status code stay unchanged.
+- Dodo SDK in the bundle: new npm dependency, and `npm run build` (assets in `public/build` are committed).
+
+Compared with redirect
+- Pros: customer stays on our page, looks like the Whop embed.
+- Cons: CSP work, Dodo footer and legal text on our page, Apple Pay clash, more front end code, an untested retry and 3DS path.
 
 ## Real tests
 
@@ -135,6 +167,9 @@ Done with a test key from the user's own account (key never written here). No br
 - On a Pay What You Want product, is tax added on top of `amount`? Can we turn it off, or send tax-inclusive amounts?
 - Is there a lookup by our own reference (metadata or session id) besides `GET /payments/{id}`?
 - Can we hide or prefill the email and country fields in the inline frame?
-- Exact CSP hosts for the inline SDK and frame.
+- Exact CSP hosts for the inline SDK and frame (live and test).
+- Can the inline frame retry after a failed payment on the same session, or does it show "Payment Failed" like the hosted page?
+- Can Dodo's Apple Pay domain file share a domain that already serves another provider's file (Square, Revolut)?
+- Can email and country be hidden in the inline frame when we already send them on the session?
 - Which SAQ type applies to redirect checkout?
 - Fees for GBP and non-US cards, and the settlement currency conversion fee.

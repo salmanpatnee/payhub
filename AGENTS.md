@@ -6,7 +6,7 @@ Centralized multi-brand payment hub for an agency. Laravel 13 + Inertia.js v3 + 
 
 See `.planning/PROJECT.md` for full context. See `docs/agent.md` for RBAC rules, nav access matrix, and E2E testing runbook.
 
-Read only central dashboard API: `GET /api/central/v1/summary` (`App\Services\CentralSummary`), token protected; contract in `docs/integrations/central-dashboard-api.md` (spec 0008). Deploy guide: `docs/deployment.md`.
+Read only central dashboard API: `GET /api/central/v1/summary` (`App\Services\CentralSummary`), token protected; contract in `docs/integrations/central-dashboard-api.md` (spec 0008). Each window also carries `customers: {new, existing}`: counted once per `lower(trim(client_email))` with a completed payment paid in the window; `existing` is always 0 for `all_time`. Deploy guide: `docs/deployment.md`.
 
 ## GSD Workflow
 
@@ -114,7 +114,7 @@ php artisan viva:register-webhook {account?}                         # Fetch and
 php artisan stripe:check-health {account?}                           # Check each Stripe account can still take payments (scheduled every 15 minutes)
 php artisan central:make-token                                       # Print a new central dashboard token and its .env hash line (nothing is stored)
 php artisan mpgs:backfill-attempt-reasons                            # Fill in reasons on finished MPGS attempts that have none (read only lookups)
-# Scheduled in routes/console.php: MPGS, Authorize.net, Kurv, NMI and Worldpay stale payment sweeps, plus stripe:check-health
+# Scheduled in routes/console.php: MPGS, Authorize.net, Kurv, NMI and Worldpay stale payment sweeps, plus stripe:check-health and the Clover stale attempt sweep (clover:resolve-stale-charge-attempts, every 10 minutes)
 ```
 
 ## Specs
