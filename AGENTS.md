@@ -123,6 +123,8 @@ php artisan mpgs:backfill-attempt-reasons                            # Fill in r
 
 Stored in `docs/specs/NNNN-title/` (one folder per feature: `index.md`, `rationale.md`, sometimes `verify.md`).
 
+`0019-paddle-payment-provider` is accepted but not built (thirteenth provider). After it ships, "twelve providers" in this file changes to thirteen.
+
 ## Agent skills
 
 - [provider-parity-check](.claude/skills/provider-parity-check/): project skill, checks a payment change covers every provider
