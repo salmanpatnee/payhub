@@ -46,7 +46,7 @@ Not feasible for PayHub as it is used today. Paddle is a Merchant of Record for 
 
 ## Real tests
 
-Not tested. To test: sandbox account, one custom-amount transaction, open `checkout.url`, pay with the test cards, confirm `transaction.completed` webhook fields (`data.id`, `data.details.totals`, currency), and read the CSP hosts from the console.
+Sandbox run 2026-12-11 (Paddle sandbox MCP, sandbox key, key never written here): `POST /transactions` with one non-catalog item (USD 50.00, inline `price` plus a new product) failed with `transaction_default_checkout_url_not_set`: "Cannot create a transaction or open a checkout as no default payment link has been set for this account." Passing `checkout.url` did not bypass it. So even in sandbox a default payment link must be set in the dashboard first, and it is not optional per request. One sandbox product named "PayHub research test" may have been created by the first attempt. After setting the sandbox default payment link to a placeholder https URL through the API (`settings.checkoutUrl.update`; sandbox accepts any https URL, live needs an approved domain), the same call worked: status `draft` (no customer or address given), total `5000` USD, `checkout.url` = default link + `?_ptxn=txn_...`, `custom_data` returned, and `GET /transactions/{id}` returned the same status. A non-catalog item still needs a `product_id` (a product must exist first). Remaining to test: one custom-amount transaction, open `checkout.url`, pay with the test cards, confirm `transaction.completed` webhook fields (`data.id`, `data.details.totals`, currency), and read the CSP hosts from the console.
 
 ## Merchant side
 
