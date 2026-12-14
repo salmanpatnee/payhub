@@ -201,7 +201,7 @@ class ClientPaymentController extends Controller
         // A payment with a transaction always shows the frame or the waiting state, even if the account was switched
         // off or the payment passed its own expiry, because the client may have just paid and the webhook is on its
         // way. Without a transaction an inactive account or an expired payment is unavailable.
-        if (! $hasTransaction && ($account === null || ! $account->is_active || ($payment->expires_at !== null && $payment->expires_at->isPast()))) {
+        if ($payment->status !== 'pending' || (! $hasTransaction && ($account === null || ! $account->is_active || ($payment->expires_at !== null && $payment->expires_at->isPast())))) {
             return Inertia::render('ClientPayment/Unavailable', [
                 'status' => $payment->status,
                 'payment' => $this->paymentProps($payment),

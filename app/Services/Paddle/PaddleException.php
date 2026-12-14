@@ -32,7 +32,13 @@ class PaddleException extends \RuntimeException
     {
         return $this->reason === self::API && in_array($this->errorCode, [
             'transaction_immutable', 'transaction_status_not_cancelable', 'transaction_cannot_be_canceled',
-            'transaction_already_canceled', 'transaction_invalid_status_change', 'invalid_field', 'conflict',
+            'transaction_invalid_status_change', 'invalid_field', 'conflict',
         ], true);
+    }
+
+    /** Paddle refused because the transaction is already cancelled (for example by the expiry sweep): nothing is left to cancel. */
+    public function isAlreadyCancelled(): bool
+    {
+        return $this->reason === self::API && $this->errorCode === 'transaction_already_canceled';
     }
 }

@@ -38,6 +38,11 @@ class PaddleTransactionCanceller
         try {
             $client->cancelTransaction($payment->paddle_transaction_id);
         } catch (PaddleException $e) {
+            // Already cancelled (the expiry sweep did it): the goal is met, so the delete may go ahead.
+            if ($e->isAlreadyCancelled()) {
+                return self::CANCELLED;
+            }
+
             Log::warning('Paddle transaction cancel refused or failed', [
                 'payment_id' => $payment->uuid,
                 'paddle_account_id' => $account->id,
