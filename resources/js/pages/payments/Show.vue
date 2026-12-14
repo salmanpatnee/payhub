@@ -102,6 +102,12 @@ const frameEventLabels: Record<string, string> = {
     frame_error: 'Payment form reported an error',
     link_expired: 'Payment session expired',
     mount_failed: 'Payment form could not open',
+    // Paddle pay page events (spec 0019, AC-15).
+    sdk_load_failed: 'Paddle script did not load',
+    init_failed: 'Paddle checkout could not start',
+    checkout_error: 'Payment form reported an error',
+    checkout_failed: 'A card payment failed in the form',
+    timed_out: 'Payment form did not load in time',
 };
 
 const proofOpen = ref(false);
@@ -230,6 +236,7 @@ const providerReferenceLabels: Record<string, string> = {
     nmi: 'NMI Transaction ID',
     worldpay: 'Worldpay Payment ID',
     dodo: 'Dodo Payment ID',
+    paddle: 'Paddle Transaction ID',
 };
 
 // Unknown providers fall back to Stripe's label, as the old inline ternary did.
@@ -569,7 +576,7 @@ const labelClass = 'text-[11px] font-semibold uppercase tracking-widest text-mut
         <!-- Shared attempt log (admins only; null for everyone else and for providers with no extractor) -->
         <PaymentAttemptLog v-if="attemptLog" :log="attemptLog" />
 
-        <!-- Dodo embed frame events (admins only; null for everyone else and for other providers) -->
+        <!-- Dodo and Paddle frame events (admins only; null for everyone else and for other providers) -->
         <Card v-if="frameEvents && frameEvents.length" class="gap-0 overflow-hidden py-0">
             <div class="flex items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
                 <h2 class="text-lg font-semibold">Frame events</h2>

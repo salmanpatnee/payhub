@@ -17,6 +17,7 @@ const PROVIDER_LABELS: Record<string, string> = {
     nmi: 'NMI',
     worldpay: 'Worldpay',
     dodo: 'Dodo',
+    paddle: 'Paddle',
     mpgs: 'MPGS',
 };
 

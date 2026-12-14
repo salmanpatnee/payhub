@@ -232,6 +232,7 @@ watch(
                         <SelectItem value="nmi">NMI</SelectItem>
                         <SelectItem value="worldpay">Worldpay</SelectItem>
                         <SelectItem value="dodo">Dodo</SelectItem>
+                        <SelectItem value="paddle">Paddle</SelectItem>
                     </SelectContent>
                 </Select>
             </div>
