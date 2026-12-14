@@ -38,6 +38,13 @@ class PaddleAttemptExtractor implements AttemptExtractor
             $status = 'failed';
         }
 
+        // Paddle sends both events for one payment; a plain label tells the two success rows apart (display only).
+        if ($reason === null && $status === 'succeeded') {
+            $reason = $event === 'transaction.paid'
+                ? 'Payment captured (transaction.paid)'
+                : 'Payment completed (transaction.completed)';
+        }
+
         $eventId = (string) ($context['event_id'] ?? '');
         $amount = $body->isAdjustment() ? null : $body->total();
         $code = $body->lastPaymentErrorCode();
