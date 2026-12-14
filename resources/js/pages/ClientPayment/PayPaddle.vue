@@ -296,6 +296,14 @@ async function mountEmbed(): Promise<void> {
         const response = await fetch(`/pay/${props.payment.uuid}/paddle/checkout`, { method: 'POST', headers: csrfHeaders(), body: '{}' })
 
         if (!response.ok) {
+            // A payment that already has a transaction may have just been paid (AC-9): never say "unavailable" here,
+            // wait for the webhook instead. The poll moves to Success, or back to this page once the payment is settled.
+            if (response.status === 422 && props.hasTransaction) {
+                startWaiting()
+
+                return
+            }
+
             embedState.value = 'failed'
             message.value = response.status === 409 ? FIXED.busy : response.status === 422 ? FIXED.unavailable : response.status === 429 ? FIXED.tooMany : FIXED.failed
 
