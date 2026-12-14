@@ -119,6 +119,42 @@ return [
         'maximums' => ['usd' => 5000000, 'gbp' => 5000000],
     ],
 
+    'paddle' => [
+        // Constants per environment, not secrets (spec 0019, AC-16). The API key and webhook secret live
+        // encrypted on paddle_accounts. Host names below are confirmed at the staging check (Build plan step 12).
+        'hosts' => [
+            'sandbox' => 'https://sandbox-api.paddle.com',
+            'live' => 'https://api.paddle.com',
+        ],
+        // CSP hosts, added only on a Paddle account's pay page. A starting set from Paddle.js; the staging
+        // check reads the real list from the browser console (AC-16).
+        'csp_hosts' => [
+            'sandbox' => [
+                'script' => ['https://cdn.paddle.com', 'https://sandbox-cdn.paddle.com'],
+                'style' => ['https://cdn.paddle.com', 'https://sandbox-cdn.paddle.com'],
+                'frame' => ['https://sandbox-buy.paddle.com', 'https://sandbox-checkout-service.paddle.com'],
+                'connect' => ['https://sandbox-checkout-service.paddle.com', 'https://sandbox-checkout.paddle.com', 'https://sandbox-api.paddle.com'],
+            ],
+            'live' => [
+                'script' => ['https://cdn.paddle.com'],
+                'style' => ['https://cdn.paddle.com'],
+                'frame' => ['https://buy.paddle.com', 'https://checkout-service.paddle.com'],
+                'connect' => ['https://checkout-service.paddle.com', 'https://checkout.paddle.com', 'https://api.paddle.com'],
+            ],
+        ],
+        'webhook_tolerance_seconds' => 300,
+        // Must stay above timeout plus connect_timeout (one create call).
+        'lock_seconds' => 45,
+        'frame_timeout_seconds' => 30,
+        'connect_timeout' => 5,
+        'timeout' => 15,
+        'ip_cap_per_hour' => 30,
+        // Smallest and largest payment PayHub accepts, in minor units. Minimums come from the sandbox
+        // (transaction_balance_less_than_charge_limit below them); confirmed on live at the staging check.
+        'minimums' => ['usd' => 70, 'gbp' => 55],
+        'maximums' => ['usd' => 5000000, 'gbp' => 5000000],
+    ],
+
     'whop' => [
         // Constants, not secrets. API key and webhook secret live encrypted per account
         // on whop_accounts. Hosts are placeholders until the step 0 sandbox check (spec 0009, AC-13/AC-14).

@@ -109,6 +109,26 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Paddle (spec 0019, AC-7): 10 checkout calls per payment and `ip_cap_per_hour` per IP per hour. Reuse calls count.
+        RateLimiter::for('paddle-checkout', function (Request $request): array {
+            $tooMany = fn () => response()->json(['message' => 'Too many attempts. Please try again later.'], 429);
+
+            return [
+                Limit::perHour(10)->by('paddle-payment:'.($request->route('payment') ?? $request->ip()))->response($tooMany),
+                Limit::perHour((int) config('services.paddle.ip_cap_per_hour', 30))->by('paddle-ip:'.$request->ip())->response($tooMany),
+            ];
+        });
+
+        // Paddle pay page diagnostics (spec 0019, AC-15): 20 per payment and 60 per IP per hour, then a quiet 429.
+        RateLimiter::for('paddle-event', function (Request $request): array {
+            $tooMany = fn () => response()->json(['message' => 'Too many attempts. Please try again later.'], 429);
+
+            return [
+                Limit::perHour(20)->by('paddle-event-payment:'.($request->route('payment') ?? $request->ip()))->response($tooMany),
+                Limit::perHour(60)->by('paddle-event-ip:'.$request->ip())->response($tooMany),
+            ];
+        });
+
         // Kurv (spec 0010, AC-6): 10 checkout calls per payment and 30 per IP per hour. Reuse calls count.
         RateLimiter::for('kurv-checkout', function (Request $request): array {
             $tooMany = fn () => response()->json(['message' => 'Too many attempts. Please try again later.'], 429);

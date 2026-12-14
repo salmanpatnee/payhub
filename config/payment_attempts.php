@@ -2,6 +2,7 @@
 
 use App\Services\PaymentAttempts\Extractors\CloverAttemptExtractor;
 use App\Services\PaymentAttempts\Extractors\DodoAttemptExtractor;
+use App\Services\PaymentAttempts\Extractors\PaddleAttemptExtractor;
 use App\Services\PaymentAttempts\Extractors\RevolutAttemptExtractor;
 use App\Services\PaymentAttempts\Extractors\SquareAttemptExtractor;
 use App\Services\PaymentAttempts\Extractors\StripeAttemptExtractor;
@@ -22,6 +23,7 @@ return [
         'whop' => WhopAttemptExtractor::class,
         'clover' => CloverAttemptExtractor::class,
         'dodo' => DodoAttemptExtractor::class,
+        'paddle' => PaddleAttemptExtractor::class,
     ],
 
     'limits' => [

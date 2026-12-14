@@ -11,7 +11,7 @@ export type UseAppearanceReturn = {
 };
 
 // The app is forced to light mode; every appearance value resolves to light.
-export function updateTheme(_value: Appearance): void {
+export function updateTheme(): void {
     if (typeof window === 'undefined') {
         return;
     }
@@ -37,14 +37,6 @@ const mediaQuery = () => {
     return window.matchMedia('(prefers-color-scheme: dark)');
 };
 
-const getStoredAppearance = () => {
-    if (typeof window === 'undefined') {
-        return null;
-    }
-
-    return localStorage.getItem('appearance') as Appearance | null;
-};
-
 const prefersDark = (): boolean => {
     if (typeof window === 'undefined') {
         return false;
@@ -54,9 +46,7 @@ const prefersDark = (): boolean => {
 };
 
 const handleSystemThemeChange = () => {
-    const currentAppearance = getStoredAppearance();
-
-    updateTheme(currentAppearance || 'system');
+    updateTheme();
 };
 
 export function initializeTheme(): void {
@@ -65,8 +55,7 @@ export function initializeTheme(): void {
     }
 
     // Initialize theme from saved preference or default to system...
-    const savedAppearance = getStoredAppearance();
-    updateTheme(savedAppearance || 'system');
+    updateTheme();
 
     // Set up system theme change listener...
     mediaQuery()?.addEventListener('change', handleSystemThemeChange);
@@ -102,7 +91,7 @@ export function useAppearance(): UseAppearanceReturn {
         // Store in cookie for SSR...
         setCookie('appearance', value);
 
-        updateTheme(value);
+        updateTheme();
     }
 
     return {

@@ -18,6 +18,7 @@ class ProviderAccountTable
             'nmi' => 'nmi_accounts',
             'worldpay' => 'worldpay_accounts',
             'dodo' => 'dodo_accounts',
+            'paddle' => 'paddle_accounts',
             default => 'stripe_accounts',
         };
     }

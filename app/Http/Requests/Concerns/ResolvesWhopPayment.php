@@ -35,6 +35,45 @@ trait ResolvesWhopPayment
         return $this->resolvesToProvider('dodo');
     }
 
+    /** Same check for Paddle (spec 0019, AC-3): the Paddle frame is prefilled with the client's email. */
+    private function resolvesToPaddle(): bool
+    {
+        return $this->resolvesToProvider('paddle');
+    }
+
+    /**
+     * Paddle's amount limits (spec 0019, AC-3): the sandbox minimum per currency and PayHub's own maximum.
+     * Returns a plain message when the request must be refused, else null.
+     */
+    private function paddleLimitFailure(mixed $amount): ?string
+    {
+        if (! $this->resolvesToPaddle() || ! is_numeric($amount)) {
+            return null;
+        }
+
+        $currency = strtolower((string) $this->input('currency'));
+        $minimum = config("services.paddle.minimums.{$currency}");
+        $maximum = config("services.paddle.maximums.{$currency}");
+
+        // Any other currency is refused by the currency rule.
+        if ($minimum === null || $maximum === null) {
+            return null;
+        }
+
+        $cents = (int) round(((float) $amount) * 100);
+        $symbol = $currency === 'gbp' ? '£' : '$';
+
+        if ($cents < $minimum) {
+            return 'A Paddle payment must be at least '.$symbol.number_format($minimum / 100, 2).'.';
+        }
+
+        if ($cents > $maximum) {
+            return 'A Paddle payment cannot be more than '.$symbol.number_format($maximum / 100, 2).'.';
+        }
+
+        return null;
+    }
+
     /**
      * Dodo's amount limits and the saved product id for the currency (spec 0017, AC-3).
      * Returns a plain message when the request must be refused, else null.

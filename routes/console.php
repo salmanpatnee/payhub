@@ -56,3 +56,6 @@ Schedule::command('stripe:check-health')->everyFifteenMinutes()->withoutOverlapp
 // to 72 hours old. Read only, never creates a page, works with the sync queue.
 Schedule::call(new WorldpayStalePaymentSweep)
     ->name('worldpay:sweep-stale-payments')->everyTenMinutes()->withoutOverlapping();
+
+// Paddle (spec 0019, AC-8): cancel the Paddle transaction of an expired pending payment so it cannot be paid.
+Schedule::command('paddle:cancel-expired-transactions')->everyTenMinutes()->withoutOverlapping();

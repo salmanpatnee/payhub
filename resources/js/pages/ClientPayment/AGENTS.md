@@ -17,6 +17,7 @@ The public pages a client sees when they open a payment link (`/pay/{payment}`).
 | `PayKurv.vue` | Kurv: consent, then Pay now redirects to Kurv's hosted page; after return, a waiting state that polls `/pay/{uuid}/kurv/status` |
 | `PayDodo.vue` | Dodo: consent, then Pay now redirects to Dodo's hosted checkout (or, on an embed account, Dodo's inline frame mounts on the page, see `@/lib/dodoEmbed`); after return, a waiting state that polls `/pay/{uuid}/dodo/status` until the webhook completes the payment |
 | `PayNmi.vue` + `NmiPaymentForm.vue` | NMI Payment Component (card, Google Pay), 3DS step, unclear outcome waiting state that polls `/pay/{uuid}/nmi/status` |
+| `PayPaddle.vue` | Paddle: consent, then Paddle.js inline frame (`@/lib/paddleEmbed`) mounts on the same transaction; after `checkout.completed` a waiting state polls `/pay/{uuid}/paddle/status` until the webhook completes the payment. A 422 with an existing transaction also starts the waiting state; a non pending payment shows Unavailable |
 | `PayWorldpay.vue` | Worldpay: consent, then Pay now redirects to Worldpay's hosted page; after return, a confirming state that polls `/pay/{uuid}/worldpay/status` |
 | `CardLockedNotice.vue` | "Payment paused, contact your representative" notice (MPGS and Authorize.net) |
 | `Success.vue`, `Failed.vue`, `Unavailable.vue` | Shared result pages |
