@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Models\UserPaymentAccount;
 use App\Models\VivaAccount;
 use App\Models\DodoAccount;
+use App\Models\PaddleAccount;
 use App\Models\WhopAccount;
 use App\Support\CurrencySupportResolver;
 use Illuminate\Http\RedirectResponse;
@@ -141,6 +142,7 @@ class UserController extends Controller
             'nmi' => NmiAccount::pluck('account_name', 'id')->all(),
             'worldpay' => WorldpayAccount::pluck('account_name', 'id')->all(),
             'dodo' => DodoAccount::pluck('account_name', 'id')->all(),
+            'paddle' => PaddleAccount::pluck('account_name', 'id')->all(),
         ];
     }
 
@@ -188,7 +190,10 @@ class UserController extends Controller
         $dodo = DodoAccount::where('is_active', true)->orderBy('account_name')->get(['id', 'account_name'])
             ->map(fn (DodoAccount $a) => ['id' => $a->id, 'account_name' => $a->account_name, 'provider' => 'dodo', 'currency' => null]);
 
-        return $stripe->concat($revolut)->concat($square)->concat($viva)->concat($clover)->concat($mpgs)->concat($authorizenet)->concat($whop)->concat($kurv)->concat($nmi)->concat($worldpay)->concat($dodo)->values();
+        $paddle = PaddleAccount::where('is_active', true)->orderBy('account_name')->get(['id', 'account_name'])
+            ->map(fn (PaddleAccount $a) => ['id' => $a->id, 'account_name' => $a->account_name, 'provider' => 'paddle', 'currency' => null]);
+
+        return $stripe->concat($revolut)->concat($square)->concat($viva)->concat($clover)->concat($mpgs)->concat($authorizenet)->concat($whop)->concat($kurv)->concat($nmi)->concat($worldpay)->concat($dodo)->concat($paddle)->values();
     }
 
     /**

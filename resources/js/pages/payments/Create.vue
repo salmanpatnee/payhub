@@ -81,7 +81,7 @@ function onClientInput(event: Event) {
     void nextTick(() => handleClientInput(event, props.countries, applyPasted));
 }
 
-const providerLabel: Record<string, string> = { stripe: 'Stripe', revolut: 'Revolut', square: 'Square', viva: 'Viva', clover: 'Clover', mpgs: 'MPGS', authorizenet: 'Authorize.net', whop: 'Whop', kurv: 'Kurv', nmi: 'NMI', worldpay: 'Worldpay', dodo: 'Dodo' };
+const providerLabel: Record<string, string> = { stripe: 'Stripe', revolut: 'Revolut', square: 'Square', viva: 'Viva', clover: 'Clover', mpgs: 'MPGS', authorizenet: 'Authorize.net', whop: 'Whop', kurv: 'Kurv', nmi: 'NMI', worldpay: 'Worldpay', dodo: 'Dodo', paddle: 'Paddle' };
 const currencySymbol: Record<string, string> = { usd: '$', gbp: '£', pkr: 'Rs' };
 
 // The account selector encodes "provider:id" since ids collide across providers.

@@ -117,6 +117,21 @@ class SecurityHeaders
             $dodoConnect = $dodoHosts('connect');
         }
 
+        // Paddle inline checkout (spec 0019, AC-16): only the pay page of a Paddle payment gets the Paddle hosts
+        // for its account's environment (script, frame and connect). No unsafe-inline or unsafe-eval is added.
+        $isPaddlePayPage = in_array($route?->getName(), self::PAY_PAGE_ROUTES, true)
+            && $routePayment instanceof Payment
+            && $routePayment->provider === PaymentProvider::Paddle;
+        $paddleAccount = $isPaddlePayPage ? $routePayment->loadMissing('paddleAccount')->paddleAccount : null;
+        $paddleScript = $paddleFrame = $paddleConnect = $paddleStyle = '';
+        if ($paddleAccount !== null) {
+            $paddleHosts = fn (string $kind): string => ' '.implode(' ', (array) config("services.paddle.csp_hosts.{$paddleAccount->environment}.{$kind}", []));
+            $paddleScript = $paddleHosts('script');
+            $paddleFrame = $paddleHosts('frame');
+            $paddleConnect = $paddleHosts('connect');
+            $paddleStyle = $paddleHosts('style');
+        }
+
         // NMI Payment Component (spec 0012, AC-16): only the pay page of an NMI payment gets the NMI hosts
         // (script, style, connect and frame), the environment's host from config plus the production host the
         // component's frames may still load from, and the 3DS challenge hosts when 3DS is on. Google Pay hosts
@@ -155,11 +170,11 @@ class SecurityHeaders
 
         $response->headers->set('Content-Security-Policy',
             "default-src 'self'; ".
-            "script-src 'self' https://js.stripe.com{$revolut}{$square}{$clover}{$mpgsHost}{$authorizenetScript}{$nmi}{$whopScript}{$whopMethodScript}{$dodoScript}{$walletScript}{$vite}{$scriptInline}; ".
-            "frame-src https://js.stripe.com{$revolut}{$square}{$squareFrames}{$clover}{$mpgsHost}{$mpgsFrames}{$nmi}{$whopScript}{$whopMethodFrame}{$dodoFrame}{$walletFrame}; ".
-            "connect-src 'self' https://api.stripe.com{$sentryConnect}{$revolut}{$squareConnect}{$clover}{$mpgsHost}{$authorizenetConnect}{$nmi}{$whopConnect}{$whopMethodConnect}{$dodoConnect}{$walletConnect}{$vite}{$viteWs}; ".
+            "script-src 'self' https://js.stripe.com{$revolut}{$square}{$clover}{$mpgsHost}{$authorizenetScript}{$nmi}{$whopScript}{$whopMethodScript}{$dodoScript}{$paddleScript}{$walletScript}{$vite}{$scriptInline}; ".
+            "frame-src https://js.stripe.com{$revolut}{$square}{$squareFrames}{$clover}{$mpgsHost}{$mpgsFrames}{$nmi}{$whopScript}{$whopMethodFrame}{$dodoFrame}{$paddleFrame}{$walletFrame}; ".
+            "connect-src 'self' https://api.stripe.com{$sentryConnect}{$revolut}{$squareConnect}{$clover}{$mpgsHost}{$authorizenetConnect}{$nmi}{$whopConnect}{$whopMethodConnect}{$dodoConnect}{$paddleConnect}{$walletConnect}{$vite}{$viteWs}; ".
             "img-src 'self' data: blob: https:; ".
-            "style-src 'self' 'unsafe-inline'{$square}{$nmi}{$vite}; ".
+            "style-src 'self' 'unsafe-inline'{$square}{$nmi}{$paddleStyle}{$vite}; ".
             "font-src 'self' data: https://*.squarecdn.com{$squareFonts}{$whopMethodFont}{$walletFont}{$vite}; ".
             "worker-src 'self' blob:"
         );

@@ -40,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'webhook/nmi/*',
             'webhook/worldpay/*',
             'webhook/dodo/*',
+            'webhook/paddle/*',
             'pay/*/square',
             'pay/*/clover/charge',
             'pay/*/mpgs/3ds-return',

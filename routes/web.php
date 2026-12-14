@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\WorldpayAccountController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Admin\VivaAccountController;
 use App\Http\Controllers\Admin\DodoAccountController;
+use App\Http\Controllers\Admin\PaddleAccountController;
 use App\Http\Controllers\Admin\WhopAccountController;
 use App\Http\Controllers\AppleDomainAssociationController;
 use App\Http\Controllers\AuthorizenetPaymentController;
@@ -38,6 +39,9 @@ use App\Http\Controllers\StripeHealthController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Controllers\VivaWebhookController;
 use App\Http\Controllers\DodoPaymentController;
+use App\Http\Controllers\PaddleCheckoutLinkController;
+use App\Http\Controllers\PaddlePaymentController;
+use App\Http\Controllers\PaddleWebhookController;
 use App\Http\Controllers\DodoWebhookController;
 use App\Http\Controllers\WhopPaymentController;
 use App\Http\Controllers\WhopWebhookController;
@@ -233,6 +237,29 @@ Route::middleware(['auth', 'verified', 'role:admin'])
             'dodo-accounts/{dodo_account}/test-connection',
             [DodoAccountController::class, 'testStoredConnection']
         )->name('dodo-accounts.test-stored-connection');
+
+        Route::resource('paddle-accounts', PaddleAccountController::class)
+            ->except(['show']);
+
+        Route::patch(
+            'paddle-accounts/{paddle_account}/deactivate',
+            [PaddleAccountController::class, 'deactivate']
+        )->name('paddle-accounts.deactivate');
+
+        Route::patch(
+            'paddle-accounts/{paddle_account}/activate',
+            [PaddleAccountController::class, 'activate']
+        )->name('paddle-accounts.activate');
+
+        Route::post(
+            'paddle-accounts/test-connection',
+            [PaddleAccountController::class, 'testKeyConnection']
+        )->name('paddle-accounts.test-connection');
+
+        Route::post(
+            'paddle-accounts/{paddle_account}/test-connection',
+            [PaddleAccountController::class, 'testStoredConnection']
+        )->name('paddle-accounts.test-stored-connection');
 
         Route::resource('nmi-accounts', NmiAccountController::class)
             ->except(['show']);
@@ -544,6 +571,24 @@ Route::post('/pay/{payment}/dodo/event', [DodoPaymentController::class, 'event']
     ->name('pay.dodo.event')
     ->middleware('throttle:dodo-event');
 
+// Paddle inline checkout pay thread (spec 0019), public (scoped by the payment UUID). The limiter keys use the
+// raw route string because throttle runs before route model binding. Status also reads a soft deleted payment.
+Route::post('/pay/{payment}/paddle/checkout', [PaddlePaymentController::class, 'checkout'])
+    ->name('pay.paddle.checkout')
+    ->middleware('throttle:paddle-checkout');
+Route::get('/pay/{payment}/paddle/status', [PaddlePaymentController::class, 'status'])
+    ->name('pay.paddle.status')
+    ->middleware('throttle:60,1')
+    ->withTrashed();
+// Frame stall reports from the pay page (AC-15): diagnostic rows only.
+Route::post('/pay/{payment}/paddle/event', [PaddlePaymentController::class, 'event'])
+    ->name('pay.paddle.event')
+    ->middleware('throttle:paddle-event');
+// The account's default payment link (AC-6): only redirects to the payment's pay page.
+Route::get('/paddle/checkout', PaddleCheckoutLinkController::class)
+    ->name('paddle.checkout-link')
+    ->middleware('throttle:pay-page');
+
 // Webhook routes — public, no auth middleware, no CSRF (SEC-03)
 // {stripeAccount} resolves by integer id (implicit model binding — StripeAccount has no getRouteKeyName() override)
 Route::post('/webhook/stripe/{stripeAccount}', [StripeWebhookController::class, 'handle'])
@@ -574,6 +619,11 @@ Route::post('/webhook/authorizenet/{authorizenetAccount}', [AuthorizenetWebhookC
 // {nmiAccount} resolves by integer id. Protected by the Webhook-Signature HMAC (spec 0012, AC-14).
 Route::post('/webhook/nmi/{nmiAccount}', [NmiWebhookController::class, 'handle'])
     ->name('webhook.nmi')
+    ->middleware('throttle:120,1');
+
+// {paddleAccount} resolves by integer id. Protected by the Paddle-Signature HMAC (spec 0019, AC-11).
+Route::post('/webhook/paddle/{paddleAccount}', [PaddleWebhookController::class, 'handle'])
+    ->name('webhook.paddle')
     ->middleware('throttle:120,1');
 
 // {worldpayAccount} is read as a raw id and looked up by hand. Optional signed webhook; it only triggers a lookup (spec 0014, AC-12).

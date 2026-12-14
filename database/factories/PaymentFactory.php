@@ -15,6 +15,7 @@ use App\Models\StripeAccount;
 use App\Models\User;
 use App\Models\VivaAccount;
 use App\Models\DodoAccount;
+use App\Models\PaddleAccount;
 use App\Models\WhopAccount;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -161,6 +162,17 @@ class PaymentFactory extends Factory
             'stripe_account_id' => null,
             'client_email' => 'client@example.com',
             'dodo_account_id' => DodoAccount::factory(),
+        ]);
+    }
+
+    /** Paddle payment: no currency lock, needs a client email. */
+    public function paddle(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'provider' => 'paddle',
+            'stripe_account_id' => null,
+            'client_email' => 'client@example.com',
+            'paddle_account_id' => PaddleAccount::factory(),
         ]);
     }
 

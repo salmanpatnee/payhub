@@ -11,6 +11,7 @@ use App\Models\AuthorizenetAccount;
 use App\Models\Brand;
 use App\Models\CloverAccount;
 use App\Models\DodoAccount;
+use App\Models\PaddleAccount;
 use App\Models\KurvAccount;
 use App\Models\MpgsAccount;
 use App\Models\NmiAccount;
@@ -27,6 +28,7 @@ use App\Models\VivaAccount;
 use App\Models\WhopAccount;
 use App\Services\CardLock\CardLockGuard;
 use App\Services\Dodo\DodoSessionGuard;
+use App\Services\Paddle\PaddleTransactionCanceller;
 use App\Support\Countries;
 use App\Support\ProviderAccountTable;
 use Illuminate\Database\Eloquent\Builder;
@@ -99,7 +101,7 @@ class PaymentController extends Controller
     {
         $canViewAll = $user->hasRole('admin') || $user->hasRole('account');
 
-        $query = Payment::with(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'nmiAccount', 'worldpayAccount', 'dodoAccount', 'user', 'relationshipManager'])
+        $query = Payment::with(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'nmiAccount', 'worldpayAccount', 'dodoAccount', 'paddleAccount', 'user', 'relationshipManager'])
             ->orderByDesc('created_at');
 
         if (! $canViewAll) {
@@ -126,7 +128,9 @@ class PaymentController extends Controller
             ->when($request->search, fn ($q, $v) => $q->where(function ($inner) use ($v): void {
                 $inner->where('client_name', 'LIKE', "%{$v}%")
                     ->orWhere('client_email', 'LIKE', "%{$v}%")
-                    ->orWhere('uuid', 'LIKE', strtolower($v).'%');
+                    ->orWhere('uuid', 'LIKE', strtolower($v).'%')
+                    // Paddle transaction id (spec 0019, AC-4): exact match, so an operator can paste it from Paddle.
+                    ->orWhere('paddle_transaction_id', trim($v));
 
                 $refSearch = trim($v);
                 // Strip account prefix (e.g. "SPER-001254" → "001254")
@@ -349,7 +353,11 @@ class PaymentController extends Controller
         $dodo = DodoAccount::where('is_active', true)->orderBy('account_name')->get(['id', 'account_name'])
             ->map(fn (DodoAccount $a) => ['id' => $a->id, 'account_name' => $a->account_name, 'provider' => 'dodo']);
 
-        return $stripe->concat($revolut)->concat($square)->concat($viva)->concat($clover)->concat($mpgs)->concat($authorizenet)->concat($whop)->concat($kurv)->concat($nmi)->concat($worldpay)->concat($dodo)->values();
+        // Paddle has no account currency either: one product serves USD and GBP (spec 0019, AC-3).
+        $paddle = PaddleAccount::where('is_active', true)->orderBy('account_name')->get(['id', 'account_name'])
+            ->map(fn (PaddleAccount $a) => ['id' => $a->id, 'account_name' => $a->account_name, 'provider' => 'paddle']);
+
+        return $stripe->concat($revolut)->concat($square)->concat($viva)->concat($clover)->concat($mpgs)->concat($authorizenet)->concat($whop)->concat($kurv)->concat($nmi)->concat($worldpay)->concat($dodo)->concat($paddle)->values();
     }
 
     /**
@@ -365,7 +373,7 @@ class PaymentController extends Controller
      * whichever branch happens to be last — see CLAUDE.md's warning about the
      * two Square CSV export bugs caused by exactly this pattern.
      *
-     * @return array{provider: string, stripe_account_id: ?int, revolut_account_id: ?int, square_account_id: ?int, viva_account_id: ?int, clover_account_id: ?int, mpgs_account_id: ?int, authorizenet_account_id: ?int, whop_account_id: ?int, kurv_account_id: ?int, nmi_account_id: ?int, worldpay_account_id: ?int, dodo_account_id: ?int}|null
+     * @return array{provider: string, stripe_account_id: ?int, revolut_account_id: ?int, square_account_id: ?int, viva_account_id: ?int, clover_account_id: ?int, mpgs_account_id: ?int, authorizenet_account_id: ?int, whop_account_id: ?int, kurv_account_id: ?int, nmi_account_id: ?int, worldpay_account_id: ?int, dodo_account_id: ?int, paddle_account_id: ?int}|null
      */
     private function agentAccountData(User $user, string $currency): ?array
     {
@@ -397,6 +405,7 @@ class PaymentController extends Controller
             'nmi_account_id' => $provider === 'nmi' ? $account->account_id : null,
             'worldpay_account_id' => $provider === 'worldpay' ? $account->account_id : null,
             'dodo_account_id' => $provider === 'dodo' ? $account->account_id : null,
+            'paddle_account_id' => $provider === 'paddle' ? $account->account_id : null,
         ];
     }
 
@@ -465,7 +474,7 @@ class PaymentController extends Controller
                 'uuid' => $payment->uuid,
                 'brand_id' => $payment->brand_id,
                 'provider' => $payment->provider->value,
-                'account_id' => $payment->stripe_account_id ?? $payment->revolut_account_id ?? $payment->square_account_id ?? $payment->viva_account_id ?? $payment->clover_account_id ?? $payment->mpgs_account_id ?? $payment->authorizenet_account_id ?? $payment->whop_account_id ?? $payment->kurv_account_id ?? $payment->nmi_account_id ?? $payment->worldpay_account_id ?? $payment->dodo_account_id,
+                'account_id' => $payment->stripe_account_id ?? $payment->revolut_account_id ?? $payment->square_account_id ?? $payment->viva_account_id ?? $payment->clover_account_id ?? $payment->mpgs_account_id ?? $payment->authorizenet_account_id ?? $payment->whop_account_id ?? $payment->kurv_account_id ?? $payment->nmi_account_id ?? $payment->worldpay_account_id ?? $payment->dodo_account_id ?? $payment->paddle_account_id,
                 'relationship_manager_id' => $payment->relationship_manager_id,
                 'currency' => $payment->currency,
                 // Cents → decimal string for the amount input.
@@ -546,6 +555,8 @@ class PaymentController extends Controller
             'worldpay_account_id' => ['worldpay_payment_id', 'worldpay_charge_started_at', 'worldpay_last_lookup_at'],
             // Dodo's session and payment id belong to the account that made them.
             'dodo_account_id' => ['dodo_session_id', 'dodo_checkout_url', 'dodo_session_expires_at', 'dodo_payment_id'],
+            // Paddle's transaction id belongs to the account that made it.
+            'paddle_account_id' => ['paddle_transaction_id'],
         ];
 
         $cleared = [];
@@ -633,6 +644,41 @@ class PaymentController extends Controller
             return redirect()->route('payments.index');
         }
 
+        // Paddle (spec 0019, AC-8): the Paddle transaction is cancelled first, and the delete goes ahead only if Paddle
+        // accepts. A paid or completed transaction, or a failed call, refuses it. The check and the delete run under
+        // the checkout lock, so a transaction cannot be made in between.
+        if ($payment->provider === PaymentProvider::Paddle && $payment->status === 'pending') {
+            $lock = Cache::lock('paddle:checkout:'.$payment->id, (int) config('services.paddle.lock_seconds', 45));
+
+            if (! $lock->get()) {
+                Inertia::flash('toast', ['type' => 'error', 'message' => 'This payment is being prepared for checkout. Try again in a moment.']);
+
+                return redirect()->back();
+            }
+
+            try {
+                $payment->refresh()->loadMissing('paddleAccount');
+
+                $result = app(PaddleTransactionCanceller::class)->cancel($payment);
+
+                if ($result !== PaddleTransactionCanceller::CANCELLED) {
+                    Inertia::flash('toast', ['type' => 'error', 'message' => $result === PaddleTransactionCanceller::CONFIRMING
+                        ? 'This payment is being confirmed by Paddle and cannot be deleted.'
+                        : 'Paddle could not be reached to cancel this payment, so it was not deleted. Try again.']);
+
+                    return redirect()->back();
+                }
+
+                $payment->delete();
+            } finally {
+                $lock->release();
+            }
+
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Payment deleted.']);
+
+            return redirect()->route('payments.index');
+        }
+
         // A payment NMI may already have charged cannot be removed (spec 0012, AC-13).
         if ($payment->provider === PaymentProvider::Nmi && $payment->nmi_first_attempt_at !== null) {
             Inertia::flash('toast', ['type' => 'error', 'message' => 'This payment has been tried at NMI and cannot be deleted.']);
@@ -675,7 +721,7 @@ class PaymentController extends Controller
     public function show(Payment $payment): Response
     {
         Gate::authorize('view', $payment);
-        $payment->loadMissing(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'nmiAccount', 'worldpayAccount', 'dodoAccount', 'relationshipManager']);
+        $payment->loadMissing(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'nmiAccount', 'worldpayAccount', 'dodoAccount', 'paddleAccount', 'relationshipManager']);
 
         $user = auth()->user();
         $canViewStripeAccount = $user->hasRole('admin') || $user->hasRole('account');
@@ -686,7 +732,7 @@ class PaymentController extends Controller
             'canViewStripeAccount' => $canViewStripeAccount,
             'attempts' => $user->hasRole('admin') ? $this->attemptHistory($payment) : null,
             'attemptLog' => $this->attemptLog($payment, $user),
-            'frameEvents' => $this->dodoFrameEvents($payment, $user),
+            'frameEvents' => $this->dodoFrameEvents($payment, $user) ?? $this->paddleFrameEvents($payment, $user),
             'payment' => [
                 'uuid' => $payment->uuid,
                 'short_code' => $payment->short_code,
@@ -721,6 +767,7 @@ class PaymentController extends Controller
                     PaymentProvider::Nmi => $payment->nmi_transaction_id ?? $payment->nmi_order_id,
                     PaymentProvider::Worldpay => $payment->worldpay_payment_id ?? $payment->worldpayPages()->orderByDesc('sequence')->value('transaction_reference'),
                     PaymentProvider::Dodo => $payment->dodo_payment_id ?? $payment->dodo_session_id,
+                    PaymentProvider::Paddle => $payment->paddle_transaction_id,
                 },
                 'paid_at' => $payment->paid_at?->toISOString(),
                 'expires_at' => $payment->expires_at?->toISOString(),
@@ -728,6 +775,28 @@ class PaymentController extends Controller
                 'proof_uploaded_at' => $payment->proof_uploaded_at?->toISOString(),
             ],
         ]);
+    }
+
+    /** Frame stall reports from the Paddle pay page (spec 0019, AC-15), admin only. */
+    private function paddleFrameEvents(Payment $payment, $user): ?array
+    {
+        if (! $user->hasRole('admin') || $payment->provider !== PaymentProvider::Paddle) {
+            return null;
+        }
+
+        return $payment->paddlePageEvents()
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get()
+            ->map(fn ($e) => [
+                'id' => $e->id,
+                'event' => $e->event,
+                'code' => $e->code,
+                'message' => $e->detail,
+                'client_info' => $e->client_info,
+                'created_at' => $e->created_at?->toISOString(),
+            ])
+            ->all();
     }
 
     /** Frame stall reports from the Dodo embed pay page (spec 0018, AC-10), admin only. */

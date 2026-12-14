@@ -45,8 +45,8 @@ class ClientPaymentController extends Controller
     {
         $payment->loadMissing('brand');
 
-        // Whop, Kurv, NMI, Worldpay and Dodo: a webhook or lookup that lands before the client returns sends them to Success, ahead of the guard below.
-        if (in_array($payment->provider, [PaymentProvider::Whop, PaymentProvider::Kurv, PaymentProvider::Nmi, PaymentProvider::Worldpay, PaymentProvider::Dodo], true) && $payment->status === 'completed') {
+        // Whop, Kurv, NMI, Worldpay, Dodo and Paddle: a webhook or lookup that lands before the client returns sends them to Success, ahead of the guard below.
+        if (in_array($payment->provider, [PaymentProvider::Whop, PaymentProvider::Kurv, PaymentProvider::Nmi, PaymentProvider::Worldpay, PaymentProvider::Dodo, PaymentProvider::Paddle], true) && $payment->status === 'completed') {
             return redirect()->route('pay.success', $payment);
         }
 
@@ -78,6 +78,7 @@ class ClientPaymentController extends Controller
             PaymentProvider::Nmi => $this->showNmi($payment),
             PaymentProvider::Worldpay => $this->showWorldpay($request, $payment),
             PaymentProvider::Dodo => $this->showDodo($request, $payment),
+            PaymentProvider::Paddle => $this->showPaddle($payment),
             default => $this->showStripe($payment),
         };
     }
@@ -182,6 +183,47 @@ class ClientPaymentController extends Controller
             'dodoEnvironment' => $account?->environment === 'live_mode' ? 'live' : 'test',
             // Display only: payment_id and email in the return query are ignored. Never changes status.
             'returnStatus' => $returnStatus,
+        ]);
+    }
+
+    /**
+     * Paddle inline checkout (spec 0019, AC-5, AC-9). The API key, webhook secret and transaction id are NOT in
+     * these props: the browser gets the transaction id and the public client token from
+     * PaddlePaymentController::checkout() after consent. The prefilled email and country are the client's own.
+     */
+    private function showPaddle(Payment $payment): Response
+    {
+        $payment->loadMissing('paddleAccount');
+
+        $hasTransaction = $payment->paddle_transaction_id !== null;
+        $account = $payment->paddleAccount;
+
+        // A payment with a transaction always shows the frame or the waiting state, even if the account was switched
+        // off or the payment passed its own expiry, because the client may have just paid and the webhook is on its
+        // way. Without a transaction an inactive account or an expired payment is unavailable.
+        if (! $hasTransaction && ($account === null || ! $account->is_active || ($payment->expires_at !== null && $payment->expires_at->isPast()))) {
+            return Inertia::render('ClientPayment/Unavailable', [
+                'status' => $payment->status,
+                'payment' => $this->paymentProps($payment),
+                'brand' => $this->brandProps($payment->brand),
+                'provider' => $payment->provider->value,
+            ]);
+        }
+
+        $country = is_string($payment->country) && preg_match('/^[A-Za-z]{2}$/', $payment->country) === 1
+            ? strtoupper($payment->country)
+            : null;
+
+        return Inertia::render('ClientPayment/PayPaddle', [
+            'payment' => $this->paymentProps($payment),
+            'brand' => $this->brandProps($payment->brand),
+            'policies' => $this->policyProps(),
+            'hasConsent' => $payment->consents()->exists(),
+            'hasTransaction' => $hasTransaction,
+            // Prefilled in the frame and locked there (allowLogout is false). Name is not prefilled: Paddle.js cannot.
+            'clientEmail' => (string) $payment->client_email,
+            'clientCountry' => $country,
+            'frameTimeoutSeconds' => (int) config('services.paddle.frame_timeout_seconds', 30),
         ]);
     }
 
@@ -1049,7 +1091,7 @@ class ClientPaymentController extends Controller
         // The status === 'cancelled' guard below still applies regardless, and
         // the authoritative status write remains webhook-only either way.
 
-        $payment->loadMissing(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'dodoAccount']);
+        $payment->loadMissing(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'dodoAccount', 'paddleAccount']);
 
         // CR-02 fix: block cancelled payments from showing success via crafted URLs.
         // failed is intentionally excluded: after a retry Stripe redirects before the webhook fires,

@@ -48,6 +48,7 @@ const mainNavItems = computed((): NavItem[] => [
                 { title: 'NMI Accounts',      href: '/admin/nmi-accounts',          icon: CreditCard },
                 { title: 'Worldpay Accounts', href: '/admin/worldpay-accounts',     icon: CreditCard },
                 { title: 'Dodo Accounts',     href: '/admin/dodo-accounts',         icon: CreditCard },
+                { title: 'Paddle Accounts',   href: '/admin/paddle-accounts',       icon: CreditCard },
             ],
         } as NavItem,
     ] : []),
