@@ -61,9 +61,17 @@ class PaddleWebhookPayload
             return null;
         }
 
-        $last = end($payments);
+        // Paddle lists payment attempts newest first (seen on staging), so pick the newest by created_at instead of
+        // relying on the order: a retry that succeeds must not show the earlier decline's code.
+        $attempts = array_values(array_filter($payments, 'is_array'));
 
-        return is_array($last) ? $this->string($last['error_code'] ?? null) : null;
+        if ($attempts === []) {
+            return null;
+        }
+
+        usort($attempts, fn (array $a, array $b): int => strcmp((string) ($b['created_at'] ?? ''), (string) ($a['created_at'] ?? '')));
+
+        return $this->string($attempts[0]['error_code'] ?? null);
     }
 
     /** The PayHub payment UUID that PaddleClient put in `custom_data.payhub_payment_uuid`. */
