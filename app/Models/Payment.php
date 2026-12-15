@@ -108,6 +108,8 @@ class Payment extends Model
             'card_locked_until' => 'datetime',
             'card_attempts_since' => 'datetime',
             'proof_uploaded_at' => 'datetime',
+            'portal_notified_at' => 'datetime',
+            'portal_next_attempt_at' => 'datetime',
         ];
     }
 
