@@ -24,7 +24,7 @@ Each deployment is its own PayHub with its own database and token. The dashboard
 
 **Acceptance criteria** (the contract, each criterion is IDed and independently checkable):
 - **AC-1**: `GET /api/central/v1/customers` with a valid token returns 200 with `contract_version`, `deployment`, `generated_at`, `timezone`, `window` (`name`, `from`, `to`), `data` (the rows) and `meta` (`page`, `per_page`, `total`, `last_page`).
-- **AC-2**: Both new endpoints sit behind the same checks as the summary, in the same order: HTTPS check (403), token check (401), and the same bearer token and two slot rotation. They answer 404 with no body detail unless `CENTRAL_API_CUSTOMERS_ENABLED` is true, so a deployment that has not opted in exposes no personal data.
+- **AC-2**: Both new endpoints sit behind the same checks as the summary, in the same order: HTTPS check (403), token check (401), and the same bearer token and two slot rotation. They answer 404 with no body detail when `CENTRAL_API_CUSTOMERS_ENABLED` is false, so a deployment can switch the personal data off. **Amended 2026-12-16**: the default is now true (on), so ten deployments need no per server setting.
 - **AC-3**: The list contains exactly the customers behind the summary badge. For every window, `meta.total` with `type=all` equals `customers.new + customers.existing` in the summary, `type=new` equals `customers.new`, and `type=existing` equals `customers.existing`. Both use one shared code path, not two copies of the rule. For `all_time`, `type=existing` returns an empty list.
 - **AC-4**: `window` accepts `today`, `this_month`, `last_30_days` and `all_time`, the same names and the same edges as the summary (cut in `CENTRAL_TIMEZONE`). It defaults to `today`. `type` accepts `new`, `existing` and `all` and defaults to `all`. Any other value returns 422 `{"error":"invalid_request"}`.
 - **AC-5**: Each row has `email` (lowercased, trimmed), `name` (the client name on the customer's most recent completed payment, or null), `is_new` (bool), `payments_count` (completed payments paid inside the window), `paid` (whole cents per currency `usd`, `gbp`, `pkr`, always present, never added across currencies, inside the window only) and `last_paid_at` (ISO 8601 in `CENTRAL_TIMEZONE`). Payments with no email and deleted payments are never included.
@@ -39,7 +39,7 @@ Each deployment is its own PayHub with its own database and token. The dashboard
 - **AC-14**: Every call that reaches the token check writes one `central_audit` line with time, endpoint name, result, token slot, IP, duration and, for history, `email_hash` (an HMAC of the email keyed with `APP_KEY`). The email, the search text and the token are never logged.
 - **AC-15**: The new endpoints perform no database writes and are not cached. Existing summary behaviour, its 6 per minute limit and its 60 second cache are unchanged.
 - **AC-16**: A failure while building a reply returns 503 `{"error":"customers_unavailable"}` with no detail, reported through the normal Sentry and log path. It is never an HTML page.
-- **AC-17**: `docs/integrations/central-dashboard-api.md` documents both endpoints and states clearly that they carry personal data and sit behind the opt in switch. Sample JSON files exist for both replies, and a test fails if a real reply drifts from its sample key structure.
+- **AC-17**: `docs/integrations/central-dashboard-api.md` documents both endpoints and states clearly that they carry personal data and sit behind the on by default switch. Sample JSON files exist for both replies, and a test fails if a real reply drifts from its sample key structure.
 
 ## Options considered
 
@@ -88,7 +88,7 @@ PayHub adds `GET /api/central/v1/customers` and `GET /api/central/v1/customers/h
 
 The dashboard needs to answer a question when a person asks it, so a pull on demand fits better than a push that copies everything all the time. Option 1 reuses the guarded door spec 0008 built and keeps one counting rule, which is what makes the list match the badge.
 
-The engineer chose to reuse the summary token instead of a separate token for personal data. A separate scope would have kept a leaked summary token counts only. Because that protection is gone, the opt in switch (`CENTRAL_API_CUSTOMERS_ENABLED`, off by default) and the hashed email audit line are added to keep exposing emails a deliberate, traceable step. Splitting the token later is a small change if needed.
+The engineer chose to reuse the summary token instead of a separate token for personal data. A separate scope would have kept a leaked summary token counts only. Because that protection is gone, the opt in switch (`CENTRAL_API_CUSTOMERS_ENABLED`, off by default at first, changed to on by default on 2026-12-16) and the hashed email audit line are added to keep exposing emails a deliberate, traceable step. Splitting the token later is a small change if needed.
 
 Attempt reasons come from a fixed list of labels, not from the stored text. Several older tables hold raw gateway text marked operators only, and the shared log's free text could carry provider wording. A fixed list can never leak a card detail or a gateway internal, and the dashboard gets stable words to show. The cost is less detail than an operator sees on the PayHub payment page.
 
@@ -162,7 +162,7 @@ No new tables, columns or migrations. Reads `payments` (`client_email`, `client_
 - Inputs are validated (email format, enum values, length caps), `LIKE` wildcards are escaped, and queries use bindings only.
 
 **Configuration required**:
-- `CENTRAL_API_CUSTOMERS_ENABLED` (default false): turns the two endpoints on.
+- `CENTRAL_API_CUSTOMERS_ENABLED` (default true, was false until 2026-12-16): set false to turn the two endpoints off.
 - `config/central.php` `customers`: `per_page` default 25, max 100, `attempts_cap` 50, `payments_cap` 100, `rate_limit` 30. Read with `config()`, never `env()`.
 
 **Critical test scenarios** (each maps to an acceptance criterion):

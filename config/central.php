@@ -34,12 +34,13 @@ return [
     |--------------------------------------------------------------------------
     |
     | These endpoints return personal data (client names and emails). They are
-    | off (404) until CENTRAL_API_CUSTOMERS_ENABLED is true.
+    | on by default (decided after spec 0021 was written, so ten deployments need no
+    | per server setting). Set CENTRAL_API_CUSTOMERS_ENABLED=false to turn them off (404).
     |
     */
 
     'customers' => [
-        'enabled' => (bool) env('CENTRAL_API_CUSTOMERS_ENABLED', false),
+        'enabled' => (bool) env('CENTRAL_API_CUSTOMERS_ENABLED', true),
         'per_page' => 25,
         'max_per_page' => 100,
         'attempts_cap' => 50,

@@ -11,7 +11,7 @@ This file is the one agreement between a PayHub deployment and the central dashb
 
 One read only call that returns a small summary of one PayHub deployment: how many payment links exist per status, and how much money was collected or is waiting, per currency. The dashboard calls it about every 5 minutes for each deployment and saves the answer.
 
-The summary returns counts and amounts only. It never returns client names, emails, reference codes, provider keys, account names or brand names. The customer list and history (spec 0021, below) are different: they carry personal data and are off until a deployment turns them on.
+The summary returns counts and amounts only. It never returns client names, emails, reference codes, provider keys, account names or brand names. The customer list and history (spec 0021, below) are different: they carry personal data and are on by default and a deployment can turn them off.
 
 ## Request
 
@@ -90,7 +90,7 @@ The dashboard must treat any non 200 reply as "unavailable", keep the last good 
 
 ## Customer list and history (spec 0021)
 
-**These two endpoints carry personal data** (client names and emails, GDPR and UK GDPR apply to GBP customers). They are off, and answer 404, until the deployment sets `CENTRAL_API_CUSTOMERS_ENABLED=true`. They use the same bearer token, HTTPS check and token rotation as the summary, so anyone holding the summary token can read customer emails once the switch is on. Rotate the token if it leaks. Nothing is written and nothing is cached.
+**These two endpoints carry personal data** (client names and emails, GDPR and UK GDPR apply to GBP customers). They are on by default. A deployment turns them off with `CENTRAL_API_CUSTOMERS_ENABLED=false`, and they then answer 404. They use the same bearer token, HTTPS check and token rotation as the summary, so anyone holding the summary token can read customer emails while the switch is on. Rotate the token if it leaks. Nothing is written and nothing is cached.
 
 **Samples**: `central-dashboard-customers-sample.json` and `central-dashboard-customer-history-sample.json` (tests check that real replies have the same keys).
 
