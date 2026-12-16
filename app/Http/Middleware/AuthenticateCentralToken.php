@@ -10,7 +10,11 @@ use Symfony\Component\HttpFoundation\Response;
 
 class AuthenticateCentralToken
 {
-    public function handle(Request $request, Closure $next): Response
+    /**
+     * @param  int  $limit  calls a minute per token
+     * @param  string  $counter  name of the rate limit counter, so each endpoint family counts on its own
+     */
+    public function handle(Request $request, Closure $next, int $limit = 6, string $counter = 'summary'): Response
     {
         $startedAt = hrtime(true);
         $token = (string) $request->bearerToken();
@@ -24,9 +28,10 @@ class AuthenticateCentralToken
 
         // Keyed on a hash of the token, never the token itself. Done here, not as a
         // throttle middleware, because Laravel sorts throttle ahead of this middleware.
-        $limiterKey = 'central-token:'.hash('sha256', 'central-limit|'.$token);
+        // The summary keeps its original key, so its counter is unchanged by the other endpoints.
+        $limiterKey = 'central-token:'.hash('sha256', 'central-limit|'.($counter === 'summary' ? '' : $counter.'|').$token);
 
-        if (RateLimiter::tooManyAttempts($limiterKey, 6)) {
+        if (RateLimiter::tooManyAttempts($limiterKey, $limit)) {
             return response()->json(['message' => 'Too Many Attempts.'], 429, [
                 'Retry-After' => RateLimiter::availableIn($limiterKey),
             ]);
@@ -36,7 +41,7 @@ class AuthenticateCentralToken
 
         $response = $next($request);
 
-        $this->audit($request, 'ok', $slot, $startedAt);
+        $this->audit($request, 'ok', $slot, $startedAt, $response->getStatusCode());
 
         return $response;
     }
@@ -56,13 +61,26 @@ class AuthenticateCentralToken
         return $matched;
     }
 
-    private function audit(Request $request, string $result, ?string $slot, int $startedAt): void
+    private function audit(Request $request, string $result, ?string $slot, int $startedAt, ?int $status = null): void
     {
-        Log::channel('central_audit')->info('central summary call', [
+        $context = [
+            'endpoint' => $request->route()?->getName() ?? 'unknown',
             'result' => $result,
             'slot' => $slot,
             'ip' => $request->ip(),
             'duration_ms' => (int) round((hrtime(true) - $startedAt) / 1_000_000),
-        ]);
+        ];
+
+        if ($status !== null) {
+            $context['status'] = $status;
+        }
+
+        // History only: a keyed hash of the email, never the email, search text or token.
+        $email = $request->query('email');
+        if ($context['endpoint'] === 'central.customers.history' && is_string($email) && trim($email) !== '') {
+            $context['email_hash'] = substr(hash_hmac('sha256', mb_strtolower(trim($email)), (string) config('app.key')), 0, 16);
+        }
+
+        Log::channel('central_audit')->info('central api call', $context);
     }
 }

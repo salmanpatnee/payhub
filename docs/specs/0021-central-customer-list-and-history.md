@@ -1,7 +1,7 @@
 # 0021. Central dashboard customer list and payment history
 
 **Date**: 2026-12-16
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

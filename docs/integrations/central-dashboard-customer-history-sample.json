@@ -1,0 +1,32 @@
+{
+    "contract_version": "v1",
+    "deployment": { "key": "payhub1", "name": "PayHub 1", "app_release": "1fde13c" },
+    "generated_at": "2026-10-26T14:05:00+05:00",
+    "timezone": "Asia/Karachi",
+    "customer": {
+        "email": "ann@example.com",
+        "name": "Ann Smith",
+        "payments_count": 2,
+        "paid": { "usd": 125000, "gbp": 0, "pkr": 0 },
+        "first_paid_at": "2026-10-20T08:00:00+05:00",
+        "last_paid_at": "2026-10-26T13:20:00+05:00"
+    },
+    "payments_total": 1,
+    "payments": [
+        {
+            "reference": "#001234",
+            "brand": "Acme",
+            "provider": "stripe",
+            "amount": 125000,
+            "currency": "usd",
+            "status": "completed",
+            "expired": false,
+            "created_at": "2026-10-26T13:00:00+05:00",
+            "paid_at": "2026-10-26T13:20:00+05:00",
+            "attempts_total": 1,
+            "attempts": [
+                { "at": "2026-10-26T13:20:00+05:00", "status": "succeeded", "reason": "Payment succeeded" }
+            ]
+        }
+    ]
+}
