@@ -59,3 +59,7 @@ Schedule::call(new WorldpayStalePaymentSweep)
 
 // Paddle (spec 0019, AC-8): cancel the Paddle transaction of an expired pending payment so it cannot be paid.
 Schedule::command('paddle:cancel-expired-transactions')->everyTenMinutes()->withoutOverlapping();
+
+// Sales portal (spec 0020, AC-8): send completed payments to the portal, with retries. Needs the host cron
+// to run schedule:run every minute. Sends nothing until PORTAL_WEBHOOK_* are set.
+Schedule::command('portal:deliver-completed')->everyMinute()->withoutOverlapping(10);
