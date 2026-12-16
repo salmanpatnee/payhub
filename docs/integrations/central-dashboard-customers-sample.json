@@ -1,0 +1,18 @@
+{
+    "contract_version": "v1",
+    "deployment": { "key": "payhub1", "name": "PayHub 1", "app_release": "1fde13c" },
+    "generated_at": "2026-10-26T14:05:00+05:00",
+    "timezone": "Asia/Karachi",
+    "window": { "name": "today", "from": "2026-10-26T00:00:00+05:00", "to": "2026-10-27T00:00:00+05:00" },
+    "data": [
+        {
+            "email": "ann@example.com",
+            "name": "Ann Smith",
+            "is_new": true,
+            "payments_count": 2,
+            "paid": { "usd": 125000, "gbp": 0, "pkr": 0 },
+            "last_paid_at": "2026-10-26T13:20:00+05:00"
+        }
+    ],
+    "meta": { "page": 1, "per_page": 25, "total": 1, "last_page": 1 }
+}

@@ -11,7 +11,7 @@ This file is the one agreement between a PayHub deployment and the central dashb
 
 One read only call that returns a small summary of one PayHub deployment: how many payment links exist per status, and how much money was collected or is waiting, per currency. The dashboard calls it about every 5 minutes for each deployment and saves the answer.
 
-It returns counts and amounts only. It never returns client names, emails, reference codes, provider keys, account names or brand names.
+The summary returns counts and amounts only. It never returns client names, emails, reference codes, provider keys, account names or brand names. The customer list and history (spec 0021, below) are different: they carry personal data and are on by default and a deployment can turn them off.
 
 ## Request
 
@@ -72,7 +72,7 @@ Currency keys are lowercase: `usd`, `gbp`, `pkr`. All three are always present, 
 | 401 | `{"error":"unauthenticated"}` | Missing or wrong token. |
 | 403 | `{"error":"https_required"}` | The request was not HTTPS. |
 | 404 | empty or standard not found | The endpoint is not turned on for this deployment. |
-| 429 | standard, with `Retry-After` | Too many calls. Limit is 6 per minute per token. |
+| 429 | standard, with `Retry-After` | Too many calls. Limit is 6 per minute per token (30 for the customer endpoints). |
 | 503 | `{"error":"summary_unavailable"}` | PayHub could not build the summary. Try again later; keep the last good reply. |
 
 The dashboard must treat any non 200 reply as "unavailable", keep the last good reply, and mark it stale.
@@ -80,10 +80,50 @@ The dashboard must treat any non 200 reply as "unavailable", keep the last good 
 ## Limits and logging
 
 - 6 calls per minute per token, and 30 per minute per IP address before the token check.
-- Every call is written to PayHub's audit log (time, result, which token slot, IP, duration). The token is never logged.
+- Every call is written to PayHub's audit log (time, endpoint, result, token slot, IP, duration). The token is never logged. The customer endpoints add an `email_hash` (see below), never the email.
 
 ## Change rules
 
 - Adding a field is allowed in v1.
 - Removing a field, renaming it, or changing what it means needs v2.
 - The sample JSON and this file change together, in the same commit as the code.
+
+## Customer list and history (spec 0021)
+
+**These two endpoints carry personal data** (client names and emails, GDPR and UK GDPR apply to GBP customers). They are on by default. A deployment turns them off with `CENTRAL_API_CUSTOMERS_ENABLED=false`, and they then answer 404. They use the same bearer token, HTTPS check and token rotation as the summary, so anyone holding the summary token can read customer emails while the switch is on. Rotate the token if it leaks. Nothing is written and nothing is cached.
+
+**Samples**: `central-dashboard-customers-sample.json` and `central-dashboard-customer-history-sample.json` (tests check that real replies have the same keys).
+
+### List: `GET /api/central/v1/customers`
+
+| Query | Values | Default |
+|---|---|---|
+| `window` | `today`, `this_month`, `last_30_days`, `all_time` (same names and edges as the summary) | `today` |
+| `type` | `new`, `existing`, `all` | `all` |
+| `search` | up to 100 characters, matches email or latest name, `%` and `_` are literal | none |
+| `page` | 1 and up | 1 |
+| `per_page` | 1 to 100 (a bigger number is lowered to 100) | 25 |
+
+The list holds exactly the customers behind the summary badge. For every window, `meta.total` with `type=all` equals `customers.new + customers.existing`, `type=new` equals `customers.new`, `type=existing` equals `customers.existing`. For `all_time`, `existing` is empty. Search narrows the list and `meta.total`, never who counts as new or existing.
+
+Each row: `email` (lowercased, trimmed), `name` (client name on the latest completed payment, or null), `is_new`, `payments_count` and `paid` (inside the window only, whole cents per currency, never added across currencies) and `last_paid_at`. Rows are sorted by `last_paid_at` newest first, then email.
+
+### History: `GET /api/central/v1/customers/history?email=...`
+
+`email` is required and must be a valid email; it is trimmed and lowercased. Reply: `customer` (all time totals), `payments_total` and `payments` (every non deleted payment in any status, newest created first, at most 100). Each payment has `attempts` (newest first, at most 50) and `attempts_total` (the real count, so show "showing 50 of 212"). An attempt has only `at`, `status` (`succeeded`, `failed`, `pending`, `unclear`, `cancelled`) and `reason`, a short label from a fixed list. Raw gateway text, response codes, AVS/CVV/3DS letters, request and response bodies and browser labels are never returned. Kurv and Worldpay status lookups that only repeat "still pending" are not counted as attempts. History is per deployment; merging deployments is the dashboard's job.
+
+### Errors for the two endpoints
+
+| Status | Body | Meaning |
+|---|---|---|
+| 401 | `{"error":"unauthenticated"}` | Missing or wrong token. |
+| 403 | `{"error":"https_required"}` | Not HTTPS. |
+| 404 | empty | The customer endpoints are not turned on. |
+| 404 | `{"error":"customer_not_found"}` | History only: no non deleted payment for that email. |
+| 422 | `{"error":"invalid_request"}` | Bad `window`, `type`, `search`, `page`, `per_page` or `email`. |
+| 429 | standard, with `Retry-After` | More than 30 calls a minute per token (counted apart from the summary's 6). |
+| 503 | `{"error":"customers_unavailable"}` | PayHub could not build the reply. Try again later. |
+
+### Audit
+
+Every call that reaches the token check writes one `central_audit` line. History adds `email_hash`: the first 16 characters of an HMAC (SHA 256, keyed with `APP_KEY`) of the lowercased email. The email, search text and token are never logged.

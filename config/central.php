@@ -28,4 +28,24 @@ return [
 
     'currencies' => ['usd', 'gbp', 'pkr'],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Customer list and history (spec 0021)
+    |--------------------------------------------------------------------------
+    |
+    | These endpoints return personal data (client names and emails). They are
+    | on by default (decided after spec 0021 was written, so ten deployments need no
+    | per server setting). Set CENTRAL_API_CUSTOMERS_ENABLED=false to turn them off (404).
+    |
+    */
+
+    'customers' => [
+        'enabled' => (bool) env('CENTRAL_API_CUSTOMERS_ENABLED', true),
+        'per_page' => 25,
+        'max_per_page' => 100,
+        'attempts_cap' => 50,
+        'payments_cap' => 100,
+        'rate_limit' => 30,
+    ],
+
 ];
