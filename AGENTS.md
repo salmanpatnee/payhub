@@ -143,6 +143,7 @@ Stored in `docs/specs/NNNN-title/` (one folder per feature: `index.md`, `rationa
 - [resources/js/pages/ClientPayment/AGENTS.md](resources/js/pages/ClientPayment/AGENTS.md) (client pay pages: consent gate, card value handling, fixed messages, polling, card lock notice)
 - [app/Services/Mpgs/AGENTS.md](app/Services/Mpgs/AGENTS.md) (MPGS provider: Latin 1 gateway replies, sync queue means no job retries, abandoned attempt recovery)
 - [app/Services/PaymentAttempts/AGENTS.md](app/Services/PaymentAttempts/AGENTS.md) (shared payment attempt log for Stripe, Revolut, Square, Viva, Whop, Clover and Dodo: extractors, dedupe, no secrets)
+- [app/Services/Central/AGENTS.md](app/Services/Central/AGENTS.md) (central dashboard API: one customer rule, personal data and audit hash, attempt labels, MySQL and sqlite SQL, rate limits)
 
 ## General conventions
 
