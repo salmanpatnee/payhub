@@ -14,6 +14,14 @@ use Carbon\CarbonInterface;
  */
 class CentralCustomerHistory
 {
+    /** Payment account relations that hold the reference prefix, loaded as `id` and `prefix` only. */
+    private const ACCOUNT_RELATIONS = [
+        'stripeAccount:id,prefix', 'revolutAccount:id,prefix', 'squareAccount:id,prefix', 'vivaAccount:id,prefix',
+        'cloverAccount:id,prefix', 'mpgsAccount:id,prefix', 'authorizenetAccount:id,prefix', 'whopAccount:id,prefix',
+        'kurvAccount:id,prefix', 'nmiAccount:id,prefix', 'worldpayAccount:id,prefix', 'dodoAccount:id,prefix',
+        'paddleAccount:id,prefix',
+    ];
+
     public function __construct(
         private readonly CentralWindows $windows,
         private readonly CentralAttemptRegistry $attempts,
@@ -35,7 +43,9 @@ class CentralCustomerHistory
         $paymentsCap = (int) config('central.customers.payments_cap');
         $attemptsCap = (int) config('central.customers.attempts_cap');
 
-        $payments = $matching()->with('brand:id,name')
+        // Only id and prefix of each payment account load, so the reference can carry its prefix
+        // without one query per payment and without reading any account secret.
+        $payments = $matching()->with(['brand:id,name', ...self::ACCOUNT_RELATIONS])
             ->orderByDesc('created_at')->orderByDesc('id')
             ->limit($paymentsCap)->get()
             ->map(fn (Payment $payment): array => $this->payment($payment, $attemptsCap))
@@ -93,7 +103,7 @@ class CentralCustomerHistory
             : ['total' => 0, 'rows' => []];
 
         return [
-            'reference' => $payment->reference_code === null ? null : '#'.str_pad((string) $payment->reference_code, 6, '0', STR_PAD_LEFT),
+            'reference' => $this->reference($payment, $provider),
             'brand' => $payment->brand?->name,
             'provider' => $provider?->value,
             'amount' => (int) $payment->amount,
@@ -105,6 +115,21 @@ class CentralCustomerHistory
             'attempts_total' => $attempts['total'],
             'attempts' => $attempts['rows'],
         ];
+    }
+
+    /**
+     * The same code staff see in PayHub: "PREFIX-001234", or "#001234" when the account has no prefix.
+     * A payment with an unknown provider cannot resolve an account, so it keeps the plain "#" form.
+     */
+    private function reference(Payment $payment, ?PaymentProvider $provider): ?string
+    {
+        if ($payment->reference_code === null) {
+            return null;
+        }
+
+        return $provider !== null
+            ? $payment->formattedReferenceCode()
+            : '#'.str_pad((string) $payment->reference_code, 6, '0', STR_PAD_LEFT);
     }
 
     private function iso(CarbonInterface|string|null $value): ?string
