@@ -1,9 +1,11 @@
 <?php
 
 use App\Models\Payment;
+use App\Models\StripeAccount;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -203,6 +205,24 @@ it('returns the customer block and every non deleted payment in any status', fun
 
     expect(array_keys($response->json('payments.0')))->toBe(['reference', 'brand', 'provider', 'amount', 'currency', 'status', 'expired', 'created_at', 'paid_at', 'attempts_total', 'attempts'])
         ->and($response->getContent())->not->toContain('uuid')->not->toContain('short_code');
+});
+
+it('shows the payment account prefix on the history reference, like staff see it, without a query per payment', function () {
+    $acme = StripeAccount::factory()->create(['prefix' => 'ACME']);
+    paidBy('pre@example.com', '2026-10-20 03:00:00', ['reference_code' => 2001, 'stripe_account_id' => $acme->id, 'created_at' => '2026-10-20 02:00:00']);
+    paidBy('pre@example.com', '2026-10-21 03:00:00', ['reference_code' => 2002, 'created_at' => '2026-10-21 02:00:00']);
+    foreach (range(1, 5) as $i) {
+        paidBy('pre@example.com', '2026-10-22 03:00:00', ['reference_code' => 2002 + $i, 'stripe_account_id' => $acme->id, 'created_at' => "2026-10-22 0{$i}:00:00"]);
+    }
+
+    DB::enableQueryLog();
+    $response = customersGet('customers/history', ['email' => 'pre@example.com'])->assertOk();
+    $accountQueries = collect(DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], 'stripe_accounts'))->count();
+
+    $response->assertJsonPath('payments.0.reference', 'ACME-002007')
+        ->assertJsonPath('payments.5.reference', '#002002')
+        ->assertJsonPath('payments.6.reference', 'ACME-002001');
+    expect($accountQueries)->toBe(1);
 });
 
 it('validates the history email and answers 404 for an unknown customer', function () {
