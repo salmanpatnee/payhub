@@ -34,7 +34,7 @@ Each server is a GitHub **Environment** with its own secrets. The name in the fi
 |---|---|---|---|
 | `production` | payhub.bestsolutionadvisor.com | Hostinger | see its `APP_PATH` |
 | `prismconsultant` | prismconsultant.co.uk/payhub | Hostinger | `/home/u193562816/payhub-app` |
-| `britishhub` | britishhub.co.uk/payhub | Hostinger | `/home/u486559698/payhub-bh` |
+| `britishhub` | britishhub.co.uk/checkout (`/payhub` kept as a second link) | Hostinger | `/home/u486559698/payhub-bh` |
 | `deepsync` | deepsynctechnologies.com/payhub | Hostinger | `/home/u486559698/payhub-app` |
 | `skybridge` | skybridgedigitals.com/payhub | Hostinger | `/home/u486559698/payhub-skybridge` |
 | `brandscript` | brandscript.net/payhub | cPanel | `/home/brandscri/payhub-app` |
