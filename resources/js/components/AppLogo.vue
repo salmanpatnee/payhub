@@ -1,12 +1,9 @@
 <script setup lang="ts">
-import { CreditCard } from 'lucide-vue-next';
+import { withBase } from '@/lib/basePath';
 </script>
 
 <template>
-    <div class="flex items-center gap-2">
-        <CreditCard class="size-6 shrink-0 text-[#F26522]" />
-        <span class="text-lg font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
-            <span class="text-foreground">Pay</span><span class="font-light text-muted-foreground">Hub</span>
-        </span>
+    <div class="flex items-center">
+        <img :src="withBase('/favicon.svg')" alt="PayHub" class="size-8 shrink-0" />
     </div>
 </template>

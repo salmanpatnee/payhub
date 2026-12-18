@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { home } from '@/routes';
-import { CreditCard } from 'lucide-vue-next';
+import { withBase } from '@/lib/basePath';
 
 defineProps<{
     title?: string;
@@ -15,11 +15,8 @@ defineProps<{
         <div class="auth-grain" />
 
         <div class="auth-wrap">
-            <Link :href="home()" class="auth-logo-link">
-                <CreditCard class="auth-logo-icon" />
-                <span class="auth-logo-text">
-                    <span class="auth-logo-pay">Pay</span><span class="auth-logo-hub">Hub</span>
-                </span>
+            <Link :href="home()" class="auth-logo-link" aria-label="Home">
+                <img :src="withBase('/favicon.svg')" alt="" class="auth-logo-icon" />
             </Link>
 
             <div class="auth-card">
@@ -86,9 +83,8 @@ defineProps<{
 }
 
 .auth-logo-icon {
-    height: 1.75rem;
-    width: 1.75rem;
-    color: #f26522;
+    height: 2.75rem;
+    width: 2.75rem;
     flex-shrink: 0;
 }
 
