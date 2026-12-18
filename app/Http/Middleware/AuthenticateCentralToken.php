@@ -75,6 +75,16 @@ class AuthenticateCentralToken
             $context['status'] = $status;
         }
 
+        // Summary range: plain dates, nothing personal.
+        if ($context['endpoint'] === 'central.summary') {
+            foreach (['from', 'to'] as $key) {
+                $value = $request->query($key);
+                if (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+                    $context[$key] = $value;
+                }
+            }
+        }
+
         // History only: a keyed hash of the email, never the email, search text or token.
         $email = $request->query('email');
         if ($context['endpoint'] === 'central.customers.history' && is_string($email) && trim($email) !== '') {

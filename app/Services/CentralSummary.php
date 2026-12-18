@@ -26,9 +26,10 @@ class CentralSummary
     ) {}
 
     /**
+     * @param  array{0: CarbonImmutable, 1: CarbonImmutable}|null  $range  One `custom` window instead of the four fixed ones.
      * @return array<string, mixed>
      */
-    public function build(): array
+    public function build(?array $range = null): array
     {
         $timezone = (string) config('central.timezone');
         $now = $this->windows->now();
@@ -42,7 +43,7 @@ class CentralSummary
             ],
             'generated_at' => $now->toIso8601String(),
             'timezone' => $timezone,
-            'windows' => collect($this->windows->all($now))
+            'windows' => collect($range ? ['custom' => $range] : $this->windows->all($now))
                 ->map(fn (array $edges) => $this->window($edges[0], $edges[1], $now))
                 ->all(),
         ];

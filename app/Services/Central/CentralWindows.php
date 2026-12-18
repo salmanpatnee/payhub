@@ -35,6 +35,21 @@ class CentralWindows
     }
 
     /**
+     * A custom range of whole days: `$from` 00:00 up to, not including, the day after `$to`.
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
+     */
+    public function custom(string $from, string $to): array
+    {
+        $timezone = (string) config('central.timezone');
+
+        return [
+            CarbonImmutable::createFromFormat('!Y-m-d', $from, $timezone),
+            CarbonImmutable::createFromFormat('!Y-m-d', $to, $timezone)->addDay(),
+        ];
+    }
+
+    /**
      * @return array{0: ?CarbonImmutable, 1: ?CarbonImmutable}
      */
     public function edges(string $name, CarbonImmutable $now): array
