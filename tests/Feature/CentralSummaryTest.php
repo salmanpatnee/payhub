@@ -198,3 +198,103 @@ it('prints a token and a matching hash', function () {
 
     expect($token)->toHaveCount(2)->and($hash[1])->toBe(hash('sha256', $token[1]));
 });
+
+function centralRange(array $query)
+{
+    return test()->getJson(CENTRAL_URL.'?'.http_build_query($query), ['Authorization' => 'Bearer '.CENTRAL_TOKEN]);
+}
+
+it('returns only a custom window for a valid range', function () {
+    // Karachi is UTC+5: 2026-10-20 .. 2026-10-22 = 2026-10-19 19:00 UTC .. 2026-10-22 19:00 UTC
+    Payment::factory()->create(['status' => 'completed', 'currency' => 'usd', 'amount' => 1000, 'created_at' => '2026-10-10 02:00:00', 'paid_at' => '2026-10-21 03:00:00']);
+    Payment::factory()->create(['status' => 'pending', 'currency' => 'gbp', 'amount' => 400, 'created_at' => '2026-10-20 10:00:00']);
+    Payment::factory()->create(['status' => 'completed', 'currency' => 'usd', 'amount' => 999, 'created_at' => '2026-10-01 02:00:00', 'paid_at' => '2026-10-25 03:00:00']);
+
+    $response = centralRange(['from' => '2026-10-20', 'to' => '2026-10-22'])->assertOk();
+
+    expect(array_keys($response->json('windows')))->toBe(['custom']);
+    $response->assertJsonPath('windows.custom.from', '2026-10-20T00:00:00+05:00')
+        ->assertJsonPath('windows.custom.to', '2026-10-23T00:00:00+05:00')
+        ->assertJsonPath('windows.custom.links.total', 1)
+        ->assertJsonPath('windows.custom.money.completed', ['usd' => 1000, 'gbp' => 0, 'pkr' => 0])
+        ->assertJsonPath('windows.custom.money.paid_count', 1)
+        ->assertJsonPath('windows.custom.money.pending', ['usd' => 0, 'gbp' => 400, 'pkr' => 0]);
+});
+
+it('includes the first second of from and excludes the first second after to (timezone edges)', function () {
+    // Karachi day 2026-10-20 = 2026-10-19 19:00:00 UTC .. 2026-10-20 19:00:00 UTC (end excluded)
+    foreach (['2026-10-19 18:59:59' => 1, '2026-10-19 19:00:00' => 2, '2026-10-20 18:59:59' => 4, '2026-10-20 19:00:00' => 8] as $at => $amount) {
+        Payment::factory()->create(['status' => 'completed', 'currency' => 'usd', 'amount' => $amount, 'created_at' => $at, 'paid_at' => $at]);
+    }
+
+    centralRange(['from' => '2026-10-20', 'to' => '2026-10-20'])->assertOk()
+        ->assertJsonPath('windows.custom.money.completed.usd', 6)
+        ->assertJsonPath('windows.custom.money.paid_count', 2)
+        ->assertJsonPath('windows.custom.links.total', 2);
+});
+
+it('accepts today as to and a range of exactly 366 days', function () {
+    centralRange(['from' => '2026-10-26', 'to' => '2026-10-26'])->assertOk();
+    centralRange(['from' => '2025-10-26', 'to' => '2026-10-26'])->assertOk(); // 366 days
+});
+
+it('rejects a bad range with a fixed invalid_range body', function (array $query) {
+    centralRange($query)->assertStatus(422)->assertExactJson(['error' => 'invalid_range']);
+})->with([
+    'only from' => [['from' => '2026-10-01']],
+    'only to' => [['to' => '2026-10-01']],
+    'from after to' => [['from' => '2026-10-10', 'to' => '2026-10-09']],
+    'to in the future' => [['from' => '2026-10-20', 'to' => '2026-10-27']],
+    'over 366 days' => [['from' => '2025-10-25', 'to' => '2026-10-26']],
+    'bad format' => [['from' => '20/10/2026', 'to' => '2026-10-22']],
+    'unpadded' => [['from' => '2026-10-1', 'to' => '2026-10-22']],
+    'not a real day' => [['from' => '2026-02-30', 'to' => '2026-10-22']],
+    'array value' => [['from' => ['2026-10-01'], 'to' => '2026-10-22']],
+]);
+
+it('treats today in the central timezone, not UTC, when checking to', function () {
+    // 2026-10-26 20:00 UTC is already 2026-10-27 in Karachi
+    $this->travelTo(CarbonImmutable::parse('2026-10-26 20:00:00', 'UTC'));
+
+    centralRange(['from' => '2026-10-27', 'to' => '2026-10-27'])->assertOk();
+});
+
+it('still returns the four fixed windows without params', function () {
+    expect(array_keys(centralGet()->assertOk()->json('windows')))->toBe(['all_time', 'today', 'this_month', 'last_30_days']);
+});
+
+it('caches the reply per range', function () {
+    $range = ['from' => '2026-10-20', 'to' => '2026-10-22'];
+    $first = centralRange($range)->json('generated_at');
+    $this->travel(20)->seconds();
+
+    DB::enableQueryLog();
+    $same = centralRange($range)->json('generated_at');
+    $paymentQueries = collect(DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], '"payments"'));
+    $other = centralRange(['from' => '2026-10-20', 'to' => '2026-10-23'])->json('generated_at');
+    $none = centralGet()->json('generated_at');
+
+    expect($same)->toBe($first)->and($paymentQueries)->toBeEmpty()
+        ->and($other)->not->toBe($first)->and($none)->not->toBe($first);
+});
+
+it('logs from and to for a ranged call and nothing else new', function () {
+    $captured = [];
+    $channel = Mockery::mock();
+    $channel->shouldReceive('info')->andReturnUsing(function ($message, $context) use (&$captured) {
+        $captured[] = $context;
+    });
+    Log::shouldReceive('channel')->with('central_audit')->andReturn($channel);
+
+    centralRange(['from' => '2026-10-20', 'to' => '2026-10-22'])->assertOk();
+
+    expect($captured[0])->toMatchArray(['from' => '2026-10-20', 'to' => '2026-10-22', 'result' => 'ok'])
+        ->and(json_encode($captured))->not->toContain(CENTRAL_TOKEN);
+});
+
+it('keeps the custom reply in step with the custom sample json', function () {
+    $sample = json_decode(file_get_contents(base_path('docs/integrations/central-dashboard-custom-sample.json')), true);
+    $real = centralRange(['from' => '2026-10-20', 'to' => '2026-10-22'])->assertOk()->json();
+
+    expect(keyShape($real))->toBe(keyShape($sample));
+});

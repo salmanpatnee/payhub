@@ -22,7 +22,7 @@ Accept: application/json
 ```
 
 - HTTPS only.
-- No query parameters in v1.
+- Optional `from` and `to`, both `YYYY-MM-DD`, read in the deployment `timezone` (the one used for today and this month). Send both or neither. `from` is included, and `to` is included as a whole day, so the window runs from `from` 00:00 up to, not including, the day after `to` at 00:00. Rules: `from` is not after `to`, `to` is not after today, and the range is at most 366 days. Without them the reply is the four fixed windows. With them, `windows` holds only one window, `custom` (see `central-dashboard-custom-sample.json`). It has the same fields as any other window and the same counting rules. Replies are cached for 60 seconds per range.
 - The token is a 64 character random string. PayHub stores only its SHA 256 hash. Each deployment has its own token.
 - A deployment accepts two tokens at once (`current` and `next`) so a token can be replaced without downtime.
 
@@ -38,7 +38,7 @@ See the sample file for a full example.
 | `deployment.app_release` | Short code release id of the running PayHub, or null. Useful to spot an older deployment. |
 | `generated_at` | When the summary was built (ISO 8601, with offset). The reply can be cached for up to 60 seconds, so this may be up to 60 seconds old. |
 | `timezone` | Time zone used to cut days and months. `Asia/Karachi` for now. |
-| `windows` | Four windows: `all_time`, `today`, `this_month`, `last_30_days`. |
+| `windows` | Four windows: `all_time`, `today`, `this_month`, `last_30_days`. With `from` and `to`, only `custom`. |
 
 ### A window
 
@@ -72,6 +72,7 @@ Currency keys are lowercase: `usd`, `gbp`, `pkr`. All three are always present, 
 | 401 | `{"error":"unauthenticated"}` | Missing or wrong token. |
 | 403 | `{"error":"https_required"}` | The request was not HTTPS. |
 | 404 | empty or standard not found | The endpoint is not turned on for this deployment. |
+| 422 | `{"error":"invalid_range"}` | Only one of `from` and `to`, a bad date format, `from` after `to`, `to` in the future, or a range over 366 days (summary only). |
 | 429 | standard, with `Retry-After` | Too many calls. Limit is 6 per minute per token (30 for the customer endpoints). |
 | 503 | `{"error":"summary_unavailable"}` | PayHub could not build the summary. Try again later; keep the last good reply. |
 
@@ -80,7 +81,7 @@ The dashboard must treat any non 200 reply as "unavailable", keep the last good 
 ## Limits and logging
 
 - 6 calls per minute per token, and 30 per minute per IP address before the token check.
-- Every call is written to PayHub's audit log (time, endpoint, result, token slot, IP, duration). The token is never logged. The customer endpoints add an `email_hash` (see below), never the email.
+- Every call is written to PayHub's audit log (time, endpoint, result, token slot, IP, duration). A summary call with a range also logs `from` and `to`. The token is never logged. The customer endpoints add an `email_hash` (see below), never the email.
 
 ## Change rules
 

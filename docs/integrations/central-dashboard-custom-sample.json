@@ -1,0 +1,23 @@
+{
+    "contract_version": "v1",
+    "deployment": {
+        "key": "payhub1",
+        "name": "PayHub 1",
+        "app_release": "1fde13c"
+    },
+    "generated_at": "2026-10-26T14:05:00+05:00",
+    "timezone": "Asia/Karachi",
+    "windows": {
+        "custom": {
+            "from": "2026-10-01T00:00:00+05:00",
+            "to": "2026-10-16T00:00:00+05:00",
+            "links": { "total": 48, "pending": 9, "completed": 35, "failed": 2, "cancelled": 2, "expired": 2 },
+            "customers": { "new": 15, "existing": 18 },
+            "money": {
+                "completed": { "usd": 2060000, "gbp": 305000, "pkr": 0 },
+                "paid_count": 37,
+                "pending": { "usd": 380000, "gbp": 45000, "pkr": 0 }
+            }
+        }
+    }
+}
