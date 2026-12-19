@@ -2,6 +2,8 @@
 
 namespace App\Services\Central;
 
+use Carbon\CarbonImmutable;
+
 /**
  * Reply body for GET /api/central/v1/customers (contract v1).
  */
@@ -13,12 +15,14 @@ class CentralCustomerList
     ) {}
 
     /**
+     * @param  array{0: CarbonImmutable, 1: CarbonImmutable}|null  $range  Replaces the named window with one `custom` window.
      * @return array<string, mixed>
      */
-    public function build(string $windowName, string $type, ?string $search, int $page, int $perPage): array
+    public function build(string $windowName, string $type, ?string $search, int $page, int $perPage, ?array $range = null): array
     {
         $now = $this->windows->now();
-        [$from, $to] = $this->windows->edges($windowName, $now);
+        [$from, $to] = $range ?? $this->windows->edges($windowName, $now);
+        $windowName = $range ? 'custom' : $windowName;
 
         $result = $this->customers->list($from, $to, $type, $search, $page, $perPage);
 

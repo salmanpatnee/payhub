@@ -344,3 +344,95 @@ it('keeps the real history reply in step with its sample json', function () {
 
     expect(sampleShape(customersGet('customers/history', ['email' => 'a@example.com'])->assertOk()->json()))->toBe(sampleShape($sample));
 });
+
+// ---- from/to range on the list ----
+
+it('lists the customers inside a from/to range with both end days included', function () {
+    paidBy('first@example.com', '2026-10-10 19:30:00'); // 2026-10-11 00:30 in Karachi: first day
+    paidBy('last@example.com', '2026-10-14 18:59:00');  // 2026-10-14 23:59 in Karachi: last day
+    paidBy('before@example.com', '2026-10-10 18:59:00'); // 2026-10-10 23:59: day before
+    paidBy('after@example.com', '2026-10-14 19:00:00');  // 2026-10-15 00:00: day after
+
+    $response = customersGet('customers', ['from' => '2026-10-11', 'to' => '2026-10-14', 'window' => 'all_time'])->assertOk();
+
+    $response->assertJsonPath('window.name', 'custom')
+        ->assertJsonPath('window.from', '2026-10-11T00:00:00+05:00')
+        ->assertJsonPath('window.to', '2026-10-15T00:00:00+05:00')
+        ->assertJsonPath('meta.total', 2);
+    expect(collect($response->json('data'))->pluck('email')->sort()->values()->all())->toBe(['first@example.com', 'last@example.com']);
+});
+
+it('rejects a bad from/to range with invalid_range', function (array $query) {
+    customersGet('customers', $query)->assertStatus(422)->assertExactJson(['error' => 'invalid_range']);
+})->with([
+    'only from' => [['from' => '2026-10-01']],
+    'only to' => [['to' => '2026-10-10']],
+    'from after to' => [['from' => '2026-10-10', 'to' => '2026-10-01']],
+    'to in the future' => [['from' => '2026-10-20', 'to' => '2026-10-27']],
+    'over 366 days' => [['from' => '2025-10-01', 'to' => '2026-10-26']],
+    'bad format' => [['from' => '2026-10-1', 'to' => '2026-10-10']],
+    'not a date' => [['from' => 'abc', 'to' => '2026-10-10']],
+]);
+
+it('accepts today as the last day and exactly 366 days', function () {
+    customersGet('customers', ['from' => '2026-10-26', 'to' => '2026-10-26'])->assertOk()->assertJsonPath('window.name', 'custom');
+    customersGet('customers', ['from' => '2025-10-25', 'to' => '2026-10-26'])->assertStatus(422)->assertExactJson(['error' => 'invalid_range']);
+    customersGet('customers', ['from' => '2025-10-26', 'to' => '2026-10-26'])->assertOk();
+});
+
+it('keeps type, search and paging working with a range, and other bad input stays invalid_request', function () {
+    paidBy('old@example.com', '2026-09-01 03:00:00');
+    paidBy('old@example.com', '2026-10-12 03:00:00');
+    paidBy('fresh1@example.com', '2026-10-12 04:00:00');
+    paidBy('fresh2@example.com', '2026-10-12 05:00:00');
+    $range = ['from' => '2026-10-10', 'to' => '2026-10-14'];
+
+    expect(customersGet('customers', $range)->json('meta.total'))->toBe(3)
+        ->and(customersGet('customers', $range + ['type' => 'new'])->json('meta.total'))->toBe(2)
+        ->and(customersGet('customers', $range + ['type' => 'existing'])->json('data.0.email'))->toBe('old@example.com')
+        ->and(customersGet('customers', $range + ['search' => 'fresh2'])->json('meta.total'))->toBe(1);
+
+    customersGet('customers', $range + ['per_page' => 2, 'page' => 2])->assertOk()
+        ->assertJsonPath('meta', ['page' => 2, 'per_page' => 2, 'total' => 3, 'last_page' => 2])
+        ->assertJsonCount(1, 'data');
+
+    customersGet('customers', $range + ['type' => 'both'])->assertStatus(422)->assertExactJson(['error' => 'invalid_request']);
+});
+
+it('matches the summary for the same range', function () {
+    paidBy('a@example.com', '2026-10-12 03:00:00');
+    paidBy('b@example.com', '2026-09-01 03:00:00');
+    paidBy('b@example.com', '2026-10-13 03:00:00');
+    $range = ['from' => '2026-10-10', 'to' => '2026-10-14'];
+
+    $summary = customersGet('summary', $range)->assertOk()->json('windows.custom.customers');
+
+    expect(customersGet('customers', $range + ['type' => 'new'])->json('meta.total'))->toBe($summary['new'])
+        ->and(customersGet('customers', $range + ['type' => 'existing'])->json('meta.total'))->toBe($summary['existing']);
+});
+
+it('still answers a named window when no range is sent', function () {
+    paidBy('a@example.com', '2026-10-26 03:00:00');
+
+    customersGet('customers', ['window' => 'this_month'])->assertOk()->assertJsonPath('window.name', 'this_month')->assertJsonPath('meta.total', 1);
+});
+
+it('logs the list range dates in the audit line', function () {
+    $captured = [];
+    $channel = Mockery::mock();
+    $channel->shouldReceive('info')->andReturnUsing(function ($message, $context) use (&$captured) {
+        $captured[] = $context;
+    });
+    Log::shouldReceive('channel')->with('central_audit')->andReturn($channel);
+
+    customersGet('customers', ['from' => '2026-10-01', 'to' => '2026-10-10'])->assertOk();
+
+    expect($captured[0])->toMatchArray(['endpoint' => 'central.customers.list', 'from' => '2026-10-01', 'to' => '2026-10-10']);
+});
+
+it('keeps the real range reply in step with its sample json', function () {
+    paidBy('a@example.com', '2026-10-12 03:00:00');
+    $sample = json_decode(file_get_contents(base_path('docs/integrations/central-dashboard-customers-custom-sample.json')), true);
+
+    expect(sampleShape(customersGet('customers', ['from' => '2026-10-10', 'to' => '2026-10-14'])->assertOk()->json()))->toBe(sampleShape($sample));
+});

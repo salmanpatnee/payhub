@@ -11,4 +11,3 @@ ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFULcd0GgvGSw2Urdr72tNyQAOnv3eIDbDzi+r+OtG/w
 
 
 echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFULcd0GgvGSw2Urdr72tNyQAOnv3eIDbDzi+r+OtG/w salmanabdulghani.cis@gmail.com" >> ~/.ssh/authorized_keys
- 

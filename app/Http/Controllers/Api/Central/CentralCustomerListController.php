@@ -19,6 +19,7 @@ class CentralCustomerListController extends Controller
                 $request->searchText(),
                 $request->page(),
                 $request->perPage(),
+                $request->range(),
             );
         } catch (Throwable $e) {
             report($e);
