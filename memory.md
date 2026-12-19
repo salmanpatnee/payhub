@@ -1,46 +1,45 @@
-# Memory — Paddle provider spec 0019
+# Memory — Spec 0021: central dashboard customer list and history
 
-Last updated: 2026-12-11
+Last updated: 2026-12-16
 
 ## What was built
 
-Branch `feature/paddle-integration` (from staging, not pushed, 6 commits behind `origin/master`). No application code, docs only.
-- `docs/specs/0019-paddle-payment-provider/index.md` and `rationale.md`: full build spec for Paddle as the thirteenth provider. Committed as `12de0812`. Status `Accepted` (standalone decision spec, no `docs/scope/` exists).
-- Earlier commits: `docs/research/paddle.md` (research and sandbox results), and the `AGENTS.md` Viva and Clover bullets.
-- Uncommitted: one line added to the root `AGENTS.md` under `## Specs` saying 0019 is accepted but not built; `.claude/settings.json` (plugin install) and this file.
+- Spec only, no code yet: `docs/specs/0021-central-customer-list-and-history.md` (single file, status `Proposed`), committed as `82c49051` on new branch `feature/central-customer-history` (cut from `staging`, not pushed).
+- It was accepted by the user without a cross check. No `docs/scope/` folder exists, so it is not on a scope; its 10 build tasks live in the spec's `## Build plan`.
 
 ## Decisions made
 
-- Build Paddle in full even though the research verdict says its rules may refuse an agency taking payments for several brands. A live key needs Paddle's written approval first. No code guard was chosen. Sandbox work does not need it.
-- PKR not needed. USD and GBP only, no currency lock on the account.
-- Inline Paddle checkout inside PayHub's pay page after the consent gate (`@paddle/paddle-js` wrapper in `resources/js/lib/paddleEmbed.ts`). Redirect and overlay rejected.
-- One Paddle product per account (`product_id`), price sent per payment as a non catalog item, tax inclusive (`tax_mode` internal) so the client pays exactly the PayHub amount. The same product works for USD and GBP.
-- Status from the signed `transaction.completed` webhook only, exact `details.totals.total` and `currency_code` match, dedupe on `event_id`. No lookup fallback. Failed, canceled, paid and adjustment events only go to the attempt log. Refunds stay in Paddle's dashboard.
-- Official `paddlehq/paddle-php-sdk` (build step 0 falls back to `Http` if it cannot do the calls). Many PayHub accounts, each with its own keys (`paddle_accounts` table).
-- Default payment link is a small PayHub route `paddle/checkout?_ptxn=` that redirects to the payment's pay page.
-- After the cross check: cancel, delete and expiry first cancel the Paddle transaction through the API (fail closed), plus a `paddle:cancel-expired-transactions` command. This replaced a 24 hour lock window.
-- Frame stalls go to a `paddle_page_events` table shown to admins. Mismatch rule is the same as Dodo (stay pending, Sentry, final dedupe row).
+- Two read only endpoints in PayHub beside the summary: `GET /api/central/v1/customers` (paged, follows the window) and `GET /api/central/v1/customers/history?email=`. Dashboard pulls on demand (no push, no direct DB).
+- Customer = `lower(trim(client_email))`. The list must equal the summary badge (`customers.new/existing`) through shared code: extract `CentralWindows` and `CentralCustomers` from `CentralSummary`.
+- Window names match the summary: `today`, `this_month`, `last_30_days`, `all_time` (default `today`). `type` = new | existing | all. Sort newest `last_paid_at` first, 25 per page, max 100. Search on email or latest name, wildcards escaped. Row numbers are inside the window only.
+- History returns every non deleted payment for the email (any status, max 100), each with attempts (newest 50, plus `attempts_total`). Attempt row = `at`, `status` (succeeded, failed, pending, unclear, cancelled), `reason` from a fixed label list. No raw gateway text, AVS/CVV letters or bodies.
+- Sources: shared `payment_attempts` for Stripe, Revolut, Square, Viva, Whop, Clover, Dodo, Paddle; own tables for MPGS, Authorize.net, NMI, Kurv, Worldpay (one mapper class each).
+- User chose the SAME token as the summary (against my recommendation of a separate scope). Guards added: `CENTRAL_API_CUSTOMERS_ENABLED` (default false, 404 when off) and an audit line with an HMAC of the email only.
+- Own rate limit 30/min per token (summary stays 6). The token middleware hardcodes 6, so it must take a limit and counter name.
+- Unknown email gives 404 `customer_not_found`; bad input gives 422 `invalid_request`; failures give 503 `customers_unavailable`.
+- Dashboard (separate utility, `https://payhubcentral.bestsolutionadvisor.com/deployments/ebit`) adds a Customers card with a paginated table; row click opens history. History is per deployment, merging is the dashboard's job.
 
 ## Problems solved
 
-- Sandbox facts found (2026-12-11): one product backs both USD and GBP draft transactions. Tax inclusive keeps total equal to the sent amount (no address given, so non US tax is still unproven). Minimum payment is 70 cents and 55 pence, and below that Paddle returns `transaction_balance_less_than_charge_limit`. A default payment link must exist or creation fails with `transaction_default_checkout_url_not_set`.
-- Sandbox now holds throwaway draft transactions and a placeholder default link. Nothing to clean up.
+- The v1 contract says the API never returns names or emails; the spec requires rewording that to apply to the summary only (AC-17).
+- Clover has its own attempt table but also writes the shared log; use the shared log only to avoid double rows.
 
 ## Current state
 
-- Spec accepted and committed. Cross check by another model was run and its fixes applied.
-- `/audit` and `/sync` ran: nothing else to sync.
-- Four contradictions from `/audit` are still open and need a decision: (1) root `AGENTS.md` says Viva and Clover are documented in `docs/agent.md`, which does not mention them; (2) `AGENT.md` says context lives in `CLAUDE.md`; (3) the parity skill and parity reviewer agent say eleven providers and miss Dodo (enum has twelve); (4) `notes.md` is tracked in git and holds an SSH key line and a Sentry DSN.
+Spec committed on `feature/central-customer-history`. Uncommitted and left alone on purpose: `.claude/settings.json`, `memory.md`, `docs/reviews/2026-12-14-feature-paddle-integration.md`. Keep them out of commits.
 
 ## Next session starts with
 
-Either build it, or finish the housekeeping first.
-- To build: run `/develop` on `docs/specs/0019-paddle-payment-provider/`. Start at build step 0 (SDK check), then migrations. Order is a Tracer Bullet thread to the sandbox.
-- Before that, pull `origin/master` (6 commits behind) and decide which branch the earlier `AGENTS.md` Viva and Clover commit belongs on.
-- Optional: fix the four contradictions above.
+Run `/clear`, then `/develop` on spec 0021, starting at build step 1 (extract `CentralWindows` and `CentralCustomers`, summary output unchanged, existing summary and sample drift tests must pass). Use `php artisan test --parallel`.
 
 ## Open questions
 
-- Paddle's written answer on agency use, several brands under one account, and domain approval for a payment link (questions are in `docs/research/paddle.md`). Required before any live key.
-- Staging checks listed in the spec: `transaction.completed` payload field names, tax inclusive total for payers outside the US (this blocks merge), whether `PATCH /transactions/{id}` can cancel a draft transaction, retry on a declined card, CSP hosts, GBP test card payment, idempotency header, SAQ type.
-- Earlier memory (NMI provider, spec 0012) is only in git history.
+- Exact outcome words in the five older attempt tables, to confirm the label list (build step 7).
+- Whether terminal Kurv and Worldpay lookup rows count as attempts (spec assumes yes).
+- Lookup by `lower(trim(client_email))` cannot use the index; measure on production size, add a generated column if slow.
+- How long the dashboard may keep customer emails, and whether it caches replies.
+
+## Carried over from the Paddle session (spec 0019, still open)
+
+- Branch `feature/paddle-integration` is on `staging`, not `master`. Live keys and the merge to `master` wait for Paddle's written approval of the agency use and domain.
+- Still to do: try the two review fixes on staging, decide the 5 minor and 2 nit review findings, run the six "Remaining on staging" checks in `docs/specs/0019-paddle-payment-provider/verify.md`, then `/architect` for AC-5 (no country prefill) and `/sync` for AGENTS.md (thirteen providers), `docs/agent.md` and the parity skill and agent.

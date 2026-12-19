@@ -75,8 +75,8 @@ class AuthenticateCentralToken
             $context['status'] = $status;
         }
 
-        // Summary range: plain dates, nothing personal.
-        if ($context['endpoint'] === 'central.summary') {
+        // Summary and customer list range: plain dates, nothing personal.
+        if (in_array($context['endpoint'], ['central.summary', 'central.customers.list'], true)) {
             foreach (['from', 'to'] as $key) {
                 $value = $request->query($key);
                 if (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {

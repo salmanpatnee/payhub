@@ -7,6 +7,8 @@ use Illuminate\Validation\Rule;
 
 class CentralCustomerListRequest extends CentralApiRequest
 {
+    use HasCentralRange;
+
     /**
      * @return array<string, mixed>
      */
@@ -18,7 +20,13 @@ class CentralCustomerListRequest extends CentralApiRequest
             'search' => ['nullable', 'string', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1', 'max:1000000'],
             'per_page' => ['nullable', 'integer', 'min:1'],
+            ...$this->rangeRules(),
         ];
+    }
+
+    public function after(): array
+    {
+        return [$this->rangeCheck()];
     }
 
     public function windowName(): string

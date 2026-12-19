@@ -72,7 +72,7 @@ Currency keys are lowercase: `usd`, `gbp`, `pkr`. All three are always present, 
 | 401 | `{"error":"unauthenticated"}` | Missing or wrong token. |
 | 403 | `{"error":"https_required"}` | The request was not HTTPS. |
 | 404 | empty or standard not found | The endpoint is not turned on for this deployment. |
-| 422 | `{"error":"invalid_range"}` | Only one of `from` and `to`, a bad date format, `from` after `to`, `to` in the future, or a range over 366 days (summary only). |
+| 422 | `{"error":"invalid_range"}` | Only one of `from` and `to`, a bad date format, `from` after `to`, `to` in the future, or a range over 366 days. The customer list also uses this body for a bad `from` or `to`. |
 | 429 | standard, with `Retry-After` | Too many calls. Limit is 6 per minute per token (30 for the customer endpoints). |
 | 503 | `{"error":"summary_unavailable"}` | PayHub could not build the summary. Try again later; keep the last good reply. |
 
@@ -81,7 +81,7 @@ The dashboard must treat any non 200 reply as "unavailable", keep the last good 
 ## Limits and logging
 
 - 6 calls per minute per token, and 30 per minute per IP address before the token check.
-- Every call is written to PayHub's audit log (time, endpoint, result, token slot, IP, duration). A summary call with a range also logs `from` and `to`. The token is never logged. The customer endpoints add an `email_hash` (see below), never the email.
+- Every call is written to PayHub's audit log (time, endpoint, result, token slot, IP, duration). A summary or customer list call with a range also logs `from` and `to`. The token is never logged. The customer endpoints add an `email_hash` (see below), never the email.
 
 ## Change rules
 
@@ -93,13 +93,14 @@ The dashboard must treat any non 200 reply as "unavailable", keep the last good 
 
 **These two endpoints carry personal data** (client names and emails, GDPR and UK GDPR apply to GBP customers). They are on by default. A deployment turns them off with `CENTRAL_API_CUSTOMERS_ENABLED=false`, and they then answer 404. They use the same bearer token, HTTPS check and token rotation as the summary, so anyone holding the summary token can read customer emails while the switch is on. Rotate the token if it leaks. Nothing is written and nothing is cached.
 
-**Samples**: `central-dashboard-customers-sample.json` and `central-dashboard-customer-history-sample.json` (tests check that real replies have the same keys).
+**Samples**: `central-dashboard-customers-sample.json`, `central-dashboard-customers-custom-sample.json` (a list with a range) and `central-dashboard-customer-history-sample.json` (tests check that real replies have the same keys).
 
 ### List: `GET /api/central/v1/customers`
 
 | Query | Values | Default |
 |---|---|---|
 | `window` | `today`, `this_month`, `last_30_days`, `all_time` (same names and edges as the summary) | `today` |
+| `from`, `to` | Optional day range, `YYYY-MM-DD`, both or neither, read in the central timezone, both days included. `to` cannot be after today and the range is at most 366 days. When sent they replace `window`, and `window.name` is `custom` (`window.from` is the first day 00:00, `window.to` is the day after `to` 00:00, end not included). Same rules as the summary. | none |
 | `type` | `new`, `existing`, `all` | `all` |
 | `search` | up to 100 characters, matches email or latest name, `%` and `_` are literal | none |
 | `page` | 1 and up | 1 |
@@ -122,6 +123,7 @@ Each row: `email` (lowercased, trimmed), `name` (client name on the latest compl
 | 404 | empty | The customer endpoints are not turned on. |
 | 404 | `{"error":"customer_not_found"}` | History only: no non deleted payment for that email. |
 | 422 | `{"error":"invalid_request"}` | Bad `window`, `type`, `search`, `page`, `per_page` or `email`. |
+| 422 | `{"error":"invalid_range"}` | List only: a bad `from` or `to` (see the summary errors). |
 | 429 | standard, with `Retry-After` | More than 30 calls a minute per token (counted apart from the summary's 6). |
 | 503 | `{"error":"customers_unavailable"}` | PayHub could not build the reply. Try again later. |
 
