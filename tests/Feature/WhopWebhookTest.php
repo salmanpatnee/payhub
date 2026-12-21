@@ -151,7 +151,8 @@ it('completes a pending payment once and sends one notification', function () {
     $payment->refresh();
     expect($payment->status)->toBe('completed')
         ->and($payment->whop_payment_id)->toBe('pay_abc123')
-        ->and($payment->paid_at->format('Y-m-d H:i'))->toBe('2026-11-02 10:00')
+        // Whop sends 10:00 UTC; the app timezone is Asia/Karachi (+5), so 15:00 is stored.
+        ->and($payment->paid_at->format('Y-m-d H:i'))->toBe('2026-11-02 15:00')
         ->and(Cache::has('whop:pause:'.$payment->id))->toBeFalse()
         ->and(ProcessedWhopEvent::where('webhook_id', 'msg_1')->count())->toBe(1);
     Queue::assertPushed(SendPaymentNotification::class, 1);

@@ -99,7 +99,11 @@ class WhopWebhookPayload
         }
 
         try {
-            return is_int($value) ? CarbonImmutable::createFromTimestamp($value) : CarbonImmutable::parse($value);
+            $time = is_int($value) ? CarbonImmutable::createFromTimestamp($value) : CarbonImmutable::parse($value);
+
+            // Whop sends UTC. Laravel saves a date as written, so move it to the app timezone first,
+            // otherwise paid_at shows hours early (Asia/Karachi: 5 hours) and can land before created_at.
+            return $time->setTimezone((string) config('app.timezone', 'UTC'));
         } catch (\Throwable) {
             return null;
         }
