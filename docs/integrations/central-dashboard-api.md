@@ -130,3 +130,12 @@ Each row: `email` (lowercased, trimmed), `name` (client name on the latest compl
 ### Audit
 
 Every call that reaches the token check writes one `central_audit` line. History adds `email_hash`: the first 16 characters of an HMAC (SHA 256, keyed with `APP_KEY`) of the lowercased email. The email, search text and token are never logged.
+
+## Temporary brand export (spec 0022)
+
+**This is a short lived exception to "never returns brand names".** Brands now live in PayHub Central. So Central can copy this deployment's existing brands once, PayHub has `GET /api/central/v1/brands`. It is removed after every deployment is imported.
+
+- Same bearer token, HTTPS check and audit line as the summary, with its own rate limit counter (6 a minute). Off (404) when no token hash is set.
+- Reads only, writes nothing. Returns every brand, archived ones included, sorted by name.
+- Reply 200: `{"contract_version": "v1", "brands": [{"slug", "name", "website_url", "primary_color", "secondary_color", "logo_url"}]}`. `logo_url` is the public absolute URL of the logo on this deployment, or `null`.
+- A database failure gives 503 `{"error":"brands_unavailable"}`.

@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\Admin\AuthorizenetAccountController;
-use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CloverAccountController;
 use App\Http\Controllers\Admin\KurvAccountController;
 use App\Http\Controllers\Admin\MpgsAccountController;
@@ -130,8 +129,7 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::resource('users', AdminUserController::class)
             ->except(['show']);
 
-        Route::resource('brands', BrandController::class)
-            ->except(['show']);
+        // Brands come from PayHub Central now (spec 0022): no create, edit or delete here.
 
         Route::resource('stripe-accounts', StripeAccountController::class)
             ->except(['show']);

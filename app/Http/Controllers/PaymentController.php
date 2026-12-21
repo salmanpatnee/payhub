@@ -191,7 +191,7 @@ class PaymentController extends Controller
         $slug = config('payments.defaults.brand');
 
         if (is_string($slug) && $slug !== '') {
-            $id = Brand::where('slug', $slug)->value('id');
+            $id = Brand::active()->where('slug', $slug)->value('id');
 
             if ($id !== null && collect($options['brands'])->contains('id', $id)) {
                 $brandId = (int) $id;
@@ -224,13 +224,16 @@ class PaymentController extends Controller
      * currency); instead they get agentCurrencies, one entry per
      * SupportedCurrency flagging whether that currency is usable.
      *
+     * Archived brands (spec 0022) are hidden, except the payment's current brand ($currentBrandId),
+     * so an old payment can still be edited.
+     *
      * Inactive relationship managers are hidden from selection, except the
      * payment's currently-assigned RM ($currentRmId) which is always included
      * so historical records remain editable.
      *
      * @return array{brands: mixed, accounts: mixed, agentCurrencies: mixed, isAccountLocked: bool, relationshipManagers: mixed}|RedirectResponse
      */
-    private function formOptions(User $user, ?int $currentRmId = null): array|RedirectResponse
+    private function formOptions(User $user, ?int $currentRmId = null, ?int $currentBrandId = null): array|RedirectResponse
     {
         if ($user->hasRole('agent')) {
             if ($user->paymentAccounts->isEmpty()) {
@@ -239,7 +242,9 @@ class PaymentController extends Controller
                 return redirect()->route('payments.index');
             }
 
-            $brands = $user->brands()->orderBy('name')->get(['brands.id', 'name']);
+            $brands = $user->brands()
+                ->where(fn ($q) => $q->whereNull('brands.archived_at')->orWhere('brands.id', $currentBrandId))
+                ->orderBy('name')->get(['brands.id', 'name']);
             $relationshipManagers = $user->relationshipManagers()
                 ->where(fn ($q) => $q->where('is_active', true)->orWhere('relationship_managers.id', $currentRmId))
                 ->orderBy('name')
@@ -258,7 +263,8 @@ class PaymentController extends Controller
             $accounts = $this->activeAccountOptions();
             $agentCurrencies = [];
             $isAccountLocked = false;
-            $brands = Brand::orderBy('name')->get(['id', 'name']);
+            $brands = Brand::where(fn ($q) => $q->whereNull('archived_at')->orWhere('id', $currentBrandId))
+                ->orderBy('name')->get(['id', 'name']);
             $relationshipManagers = RelationshipManager::where(fn ($q) => $q->where('is_active', true)->orWhere('id', $currentRmId))
                 ->orderBy('name')
                 ->get(['id', 'name']);
@@ -462,7 +468,7 @@ class PaymentController extends Controller
         /** @var User $user */
         $user = auth()->user();
 
-        $options = $this->formOptions($user, $payment->relationship_manager_id);
+        $options = $this->formOptions($user, $payment->relationship_manager_id, $payment->brand_id);
 
         if ($options instanceof RedirectResponse) {
             return $options;
