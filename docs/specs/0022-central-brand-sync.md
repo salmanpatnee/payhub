@@ -7,7 +7,7 @@ _Drafted from the PayHub handoff list in the Central repo spec `0014-central-own
 
 ## Summary
 
-Brands (name, logo, colors, website) move out of PayHub and into PayHub Central. PayHub stops creating and editing brands. Every 5 minutes a scheduled job asks Central for the full brand list, keeps a saved copy in the existing `brands` table, and downloads logos only when they changed. Payment pages keep working when Central is down, because PayHub always serves from its own copy. A brand is archived in Central, never deleted, and PayHub hides archived brands from the pickers for new work while old payments keep their brand. A temporary read only endpoint lets Central copy this deployment's existing brands once.
+Brands (name, logo, colors, website) move out of PayHub and into PayHub Central. PayHub stops creating and editing brands. When a brand changes, Central sends a small "brands changed" ping and PayHub pulls the full brand list at once. An hourly job does the same pull as a safety net, keeps a saved copy in the existing `brands` table, and downloads logos only when they changed. Payment pages keep working when Central is down, because PayHub always serves from its own copy. A brand is archived in Central, never deleted, and PayHub hides archived brands from the pickers for new work while old payments keep their brand. A temporary read only endpoint lets Central copy this deployment's existing brands once.
 
 ## Context
 
@@ -31,7 +31,8 @@ Facts about this codebase that shape the build:
 
 **Acceptance criteria** (the contract, each one IDed and independently checkable):
 - **AC-1**: `brands` has two new nullable columns: `archived_at` (datetime) and `logo_hash` (char 64). `slug` stays unique and is the match key. Nothing else in the table changes.
-- **AC-2**: With `CENTRAL_BRANDS_URL` and `CENTRAL_BRANDS_TOKEN` set, a job named `central:sync-brands` runs every 5 minutes without overlap and calls `GET {CENTRAL_BRANDS_URL}/api/payhub/v1/brands` with `Authorization: Bearer <token>`. It uses HTTPS only, a 10 second timeout, no redirects and no retry. With either value missing, the job does nothing and writes nothing.
+- **AC-2**: With `CENTRAL_BRANDS_URL` and `CENTRAL_BRANDS_TOKEN` set, a job named `central:sync-brands` runs every hour without overlap (the safety net for a missed ping) and calls `GET {CENTRAL_BRANDS_URL}/api/payhub/v1/brands` with `Authorization: Bearer <token>`. It uses HTTPS only, a 10 second timeout, no redirects and no retry. With either value missing, the job does nothing and writes nothing.
+- **AC-2b**: `POST /api/central/v1/brands/changed` (own counter, 12 a minute, same `central.enabled` and `central.token` checks) carries no data. It answers `202` at once and then runs the same sync as AC-2, under a lock so two pings never sync together. With the sync not configured, it still answers `202` and does nothing. Central sends this ping a few seconds after any brand is added, edited, archived or restored (spec 0014).
 - **AC-3**: The job accepts only a 200 reply whose `contract_version` is `v1` and whose `brands` is a list, and in which every row has a valid `slug` (`[a-z0-9-]+`, up to 255), a `name` (1 to 255), `primary_color` and optional `secondary_color` as `#RRGGBB`, an optional `website_url` and a boolean `archived`. Anything else (a non 200, bad JSON, one bad row) changes nothing and writes one fixed log line. Unknown keys are ignored.
 - **AC-4**: In one transaction, every row is upserted by slug: `name`, `website_url`, `primary_color`, `secondary_color` (null stays null) and `archived_at` (set to now when `archived` turns true, kept if already set, cleared when it turns false). A brand that is new to this deployment is created. A failed transaction changes nothing and leaves no new logo file behind.
 - **AC-5**: A logo is downloaded only when the row's `logo_hash` differs from the local `logo_hash`. An empty local hash counts as different, so logos that came from the one time import are downloaded once. The download is HTTPS only, from the same host and port as `CENTRAL_BRANDS_URL`, with no redirects, a 10 second timeout and a 2 MB cap enforced while reading. The type is checked from the bytes (jpeg, png, webp, svg), and the SHA 256 of the bytes must equal the reply's `logo_hash`. The file is saved on the `public` disk under `brands/` with a random name.
@@ -54,7 +55,7 @@ The option was chosen in the Central spec. Short record here so this spec stands
 
 Pros: payment pages never wait on Central, so they keep working when Central is down. `payments.brand_id` and `brand_user` do not change. The same pull pattern the dashboard already uses for summaries.
 
-Cons: a brand change reaches payment pages up to 5 minutes later (a new logo one sync later). The plain token now also lives in this deployment's env.
+Cons: a brand change reaches payment pages within about a minute when the ping arrives, and within an hour if a ping is lost (a new logo one sync later). The plain token now also lives in this deployment's env.
 
 ### Option 2: PayHub calls Central live on every payment page
 
@@ -99,7 +100,7 @@ With either empty, the sync is off. The token is read from config only inside th
 - `FetchCentralBrands`: the one call (AC-2). Returns the reply or throws a `BrandSyncRefused` with a fixed message per failure.
 - `CheckBrandsReply`: pure checks for AC-3.
 - `DownloadCentralLogo`: AC-5 download and checks.
-- `SyncBrandsFromCentral`: the upsert, the logo order, the missing log and the pause (AC-4, AC-6, AC-7, AC-8). Called by the scheduled `Schedule::call` in `routes/console.php` (same pattern as the stale sweeps, `->name('central:sync-brands')->everyFiveMinutes()->withoutOverlapping()`) and by the command.
+- `SyncBrandsFromCentral`: the upsert, the logo order, the missing log and the pause (AC-4, AC-6, AC-7, AC-8). Called by the scheduled `Schedule::call` in `routes/console.php` (same pattern as the stale sweeps, `->name('central:sync-brands')->hourly()->withoutOverlapping()`) and by the command.
 - `Console\Commands\SyncBrandsCommand`: AC-9.
 - `Api\Central\CentralBrandListController`: the temporary export (AC-14), one query selecting only the needed columns.
 
@@ -183,7 +184,7 @@ Build approach follows Central's: a thin working thread first, then one strand a
 - No brand can be lost by accident, because there is no delete.
 
 **Negative / tradeoffs**:
-- A brand change reaches payment pages up to 5 minutes later, a new logo one sync later.
+- A brand change reaches payment pages within about a minute when the ping arrives, and within an hour if a ping is lost. A new logo one sync later.
 - Brands can no longer be fixed on the spot in PayHub if Central is down.
 - The plain token now lives in `.env`. If the token for this deployment is replaced in Central, `CENTRAL_BRANDS_TOKEN` must be updated too, or the sync stops with 401 (logged loudly).
 - Central holds one token while PayHub accepts `current` and `next`, so a rotation here is not seamless for brands.

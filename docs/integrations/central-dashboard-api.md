@@ -139,3 +139,7 @@ Every call that reaches the token check writes one `central_audit` line. History
 - Reads only, writes nothing. Returns every brand, archived ones included, sorted by name.
 - Reply 200: `{"contract_version": "v1", "brands": [{"slug", "name", "website_url", "primary_color", "secondary_color", "logo_url"}]}`. `logo_url` is the public absolute URL of the logo on this deployment, or `null`.
 - A database failure gives 503 `{"error":"brands_unavailable"}`.
+
+### Brands changed ping (spec 0022)
+
+`POST /api/central/v1/brands/changed`, same bearer token, own counter of 12 a minute, no body. Central sends it a few seconds after a brand is added, edited, archived or restored. It answers `202 {"accepted":true}` at once, then this deployment pulls Central's brand list. It changes nothing by itself, and an hourly pull is the safety net if a ping is lost.
