@@ -104,7 +104,7 @@ class UserController extends Controller
                 ->orderBy('name')->get(['id', 'name', 'archived_at'])
                 ->map(fn (Brand $brand) => [
                     'id' => $brand->id,
-                    'name' => $brand->archived_at ? $brand->name.' (archived)' : $brand->name,
+                    'name' => $brand->archived_at ? $brand->name.' (inactive)' : $brand->name,
                 ])->values(),
             'relationshipManagers' => RelationshipManager::active()->orderBy('name')->get(['id', 'name']),
         ]);

@@ -105,7 +105,7 @@ it('refuses an archived brand for a new user and keeps an already mapped one on 
     $edit = $this->actingAs($admin)->get(route('admin.users.edit', $agent))->assertOk()->original->getData()['page'];
     $names = collect($edit['props']['brands'])->pluck('name', 'id');
     expect($names->keys()->all())->toContain($live->id, $old->id)->not->toContain($newArchived->id);
-    expect($names[$old->id])->toBe('Old (archived)');
+    expect($names[$old->id])->toBe('Old (inactive)');
 
     $base = ['name' => 'Agent', 'username' => 'ag', 'role' => 'agent', 'relationship_manager_ids' => [$rm->id]];
     $this->actingAs($admin)->put(route('admin.users.update', $agent), $base + ['brand_ids' => [$live->id, $old->id]])->assertSessionHasNoErrors();
