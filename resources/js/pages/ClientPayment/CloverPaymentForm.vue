@@ -285,7 +285,7 @@ async function submit(): Promise<void> {
             <Button
                 type="submit"
                 size="lg"
-                class="w-full bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary)]/90 focus-visible:ring-[var(--brand-primary)]/50 font-semibold tracking-wide cursor-pointer"
+                class="w-full bg-[var(--guest-button,var(--brand-primary))] text-[color:var(--guest-button-text,#fff)] hover:bg-[var(--guest-button,var(--brand-primary))]/90 focus-visible:ring-[var(--guest-button,var(--brand-primary))]/50 font-semibold tracking-wide cursor-pointer"
                 :disabled="processing"
             >
                 <Spinner v-if="processing" class="size-4 mr-2" />

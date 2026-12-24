@@ -594,8 +594,8 @@ onBeforeUnmount(() => {
                         <Button
                             v-else
                             type="button"
-                            class="w-full bg-[var(--btn-color)] text-white hover:bg-[var(--btn-color)]/90 focus-visible:ring-[var(--btn-color)]/50 font-semibold cursor-pointer"
-                            :style="{ '--btn-color': brand.secondary_color || brand.primary_color }"
+                            class="w-full bg-[var(--btn-color)] text-[color:var(--guest-button-text,#fff)] hover:bg-[var(--btn-color)]/90 focus-visible:ring-[var(--btn-color)]/50 font-semibold cursor-pointer"
+                            :style="{ '--btn-color': `var(--guest-button, ${brand.secondary_color || brand.primary_color})` }"
                             :disabled="uiState === 'starting' || consentBusy"
                             @click="payNow"
                         >

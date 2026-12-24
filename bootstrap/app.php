@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureCentralCustomersEnabled;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SecurityHeaders;
+use App\Support\CurrentGuestTheme;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -81,7 +82,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
             if (in_array($response->getStatusCode(), [403, 404, 500, 503], true)
                 && ! app()->environment(['local', 'testing'])) {
-                return Inertia::render('Error', ['status' => $response->getStatusCode()])
+                // An unknown address never runs HandleInertiaRequests, so the theme is passed here (spec 0023).
+                return Inertia::render('Error', [
+                    'status' => $response->getStatusCode(),
+                    'guestTheme' => CurrentGuestTheme::get()->value,
+                ])
                     ->toResponse($request)
                     ->setStatusCode($response->getStatusCode());
             }

@@ -38,6 +38,8 @@ The public pages a client sees when they open a payment link (`/pay/{payment}`).
 - Card values on the Authorize.net form live only in local refs, are never inside a `<form>`, and the wrapper carries `sentry-block`. Never put card values in Inertia form state, a URL, storage, a log or the console.
 - A new provider or pay page feature must land on every pay page (see the parity rule in root `AGENTS.md`).
 - `Success.vue` takes the proof screenshot (see `Proof screenshot` in root `AGENTS.md`): about 2 seconds after load it captures the whole page and uploads it, retrying on 409 while the webhook is pending. Page parts that must stay out of the picture (the do not close notice) carry `data-proof-ignore`; the capture switches off CSS animations on everything else, because the copy restarts them and comes out blank. The client never sees the word screenshot, and there is no manual retry button. The page also shows the provider and the `paid_at` date, and uses `PaymentLayout`'s `tight` prop for less top space.
+- The page frame comes from the site's theme (spec 0023, `docs/agent.md` "Guest page themes"). Pages here put their content in `PaymentLayout` and never style for one theme. Pay buttons use `var(--guest-button, ...)` with `var(--guest-button-text, #fff)`; result pages put `ResultHeadline` in the `headline` slot. Check any layout change in all six themes, at 360 px too.
+- The proof picture captures `[data-guest-root]` with that element's own background color, and on phones ends just below `[data-proof-end]` (else `.receipt-card`). Check the picture itself when a theme changes, not only the page.
 
 ## Gotchas
 
