@@ -270,8 +270,8 @@ async function submit(instance: any, elements: any): Promise<void> {
                             <Button
                                 type="submit"
                                 size="lg"
-                                class="w-full bg-[var(--btn-color)] text-white hover:bg-[var(--btn-color)]/90 focus-visible:ring-[var(--btn-color)]/50 font-semibold tracking-wide cursor-pointer"
-                                :style="{ '--btn-color': brand.secondary_color || brand.primary_color }"
+                                class="w-full bg-[var(--btn-color)] text-[color:var(--guest-button-text,#fff)] hover:bg-[var(--btn-color)]/90 focus-visible:ring-[var(--btn-color)]/50 font-semibold tracking-wide cursor-pointer"
+                                :style="{ '--btn-color': `var(--guest-button, ${brand.secondary_color || brand.primary_color})` }"
                                 :disabled="processing || !elementReady"
                             >
                                 <Spinner v-if="processing || !elementReady" class="size-4 mr-2" />

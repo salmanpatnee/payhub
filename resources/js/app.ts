@@ -1,22 +1,40 @@
 import '@/polyfills';
 import { createApp, h } from 'vue';
 import * as Sentry from '@sentry/vue';
-import { createInertiaApp } from '@inertiajs/vue3';
+import { createInertiaApp, router } from '@inertiajs/vue3';
 import { initializeTheme } from '@/composables/useAppearance';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { installBasePath } from '@/lib/basePath';
 import { initializeFlashToast } from '@/lib/flashToast';
+import { needsFullLoad, pageTitle } from '@/lib/guestPage';
 
 // Must run before the first request so every path gets the folder prefix when served from a folder.
 installBasePath();
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
+// Inertia gives the title callback only the title. The layout callback runs first for every page, so it
+// remembers which page the title belongs to.
+let titleComponent = '';
+let currentComponent = '';
+
+router.on('navigate', (event) => {
+    const next = event.detail.page.component;
+
+    if (currentComponent && needsFullLoad(currentComponent, next)) {
+        window.location.reload();
+    }
+
+    currentComponent = next;
+});
+
 createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    title: (title) => pageTitle(title, titleComponent, appName),
     layout: (name) => {
+        titleComponent = name;
+
         switch (true) {
             case name === 'Welcome':
             case name === 'Error':
@@ -26,6 +44,7 @@ createInertiaApp({
             case name.startsWith('settings/'):
                 return [AppLayout, SettingsLayout];
             case name.startsWith('ClientPayment/'):
+            case name.startsWith('theme-preview/'):
                 return null;  // Each ClientPayment page imports PaymentLayout directly and passes brand props
             default:
                 return AppLayout;
