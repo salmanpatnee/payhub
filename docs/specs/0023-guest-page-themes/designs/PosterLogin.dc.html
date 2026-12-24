@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Poster Login</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#4A4A4A}
+input,button{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 820px; box-sizing: border-box; background: #fff; font-family: 'Archivo', sans-serif; color: #111111; display: flex; flex-direction: column"><div style="flex: 1; display: flex; flex-wrap: wrap"><div style="flex: 1 1 520px; box-sizing: border-box; background: #FFE047; padding: 40px; display: flex; align-items: flex-end"><h1 style="margin: 0; font-weight: 800; letter-spacing: -0.045em; line-height: 0.95; font-size: 128px">Log in</h1></div><main style="flex: 1 1 420px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; justify-content: flex-end"><p style="margin: 0 0 28px; font-size: 18px; line-height: 1.5">Enter your username and password below to log in</p><div style="display: flex; flex-direction: column; gap: 18px"><div style="width: 100%; display: flex; flex-direction: column; gap: 7px"><label for="f30" style="font-size: 15px; font-weight: 600; color: #111111">Username</label><input id="f30" type="text" placeholder="username" style="width: 100%; box-sizing: border-box; height: 54px; padding: 0 14px; border: 2px solid #111111; border-radius: 0; font-size: 17px; color: #111111; background: #fff"></div><div style="width: 100%; display: flex; flex-direction: column; gap: 7px"><label for="f31" style="font-size: 15px; font-weight: 600; color: #111111">Password</label><input id="f31" type="password" placeholder="Password" style="width: 100%; box-sizing: border-box; height: 54px; padding: 0 14px; border: 2px solid #111111; border-radius: 0; font-size: 17px; color: #111111; background: #fff"></div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 44px"><input id="f29" type="checkbox" style="width: 18px; height: 18px; margin: 0"><label for="f29" style="font-size: 14px; color: #4A4A4A">Remember me</label></div>
+<button type="button" style="width: 100%; min-height: 60px; border: 0; border-radius: 0; background: #111111; color: #fff; font-size: 18px; font-weight: 700; cursor: pointer">Log in</button></div></main></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

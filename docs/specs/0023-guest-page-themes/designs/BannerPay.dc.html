@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Banner Pay page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Figtree:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#17202E}a:hover{color:#4F5968}
+input,button{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 1000px; box-sizing: border-box; background: color-mix(in srgb, {{brand}} 5%, #ffffff); font-family: 'Figtree', sans-serif; color: #17202E"><header style="background: {{brand}}; color: #fff; padding: 32px 24px 160px; text-align: center"><div style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700">Harbor Pine Studio</div><div style="margin: 44px 0 0; font-size: 17px; color: rgba(255,255,255,.88)">Total due</div><div style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 84px; line-height: 1.1; font-weight: 700; letter-spacing: -0.03em">$1,250.00</div></header><div style="position: relative; width: calc(100% - 40px); max-width: 640px; margin: -110px auto 0; box-sizing: border-box; background: #fff; border-radius: 20px; padding: 0px; box-shadow: 0 16px 48px rgba(23,32,46,.14)"><div style="display: flex; flex-wrap: wrap; gap: 16px; padding: 26px 40px; border-bottom: 1px solid #DADFE6"><div style="flex: 1 1 130px; padding: 0 0 0 0"><div style="font-size: 14px; color: #4F5968">Order code</div><div style="margin-top: 4px; font-size: 16px; font-weight: 600">HPS-001208</div></div><div style="flex: 1 1 130px; padding: 0 0 0 0"><div style="font-size: 14px; color: #4F5968">Service</div><div style="margin-top: 4px; font-size: 16px; font-weight: 600">Website design</div></div><div style="flex: 1 1 130px; padding: 0 0 0 0"><div style="font-size: 14px; color: #4F5968">Package</div><div style="margin-top: 4px; font-size: 16px; font-weight: 600">Business</div></div></div><div style="padding: 32px 40px 36px; display: flex; flex-direction: column; gap: 22px"><div><h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 26px; font-weight: 600">Complete your payment</h1><p style="margin: 6px 0 0; font-size: 16px; color: #4F5968">Enter your card details below to pay securely.</p></div><div style="display: flex; flex-wrap: wrap; gap: 16px"><div style="flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 7px"><label for="f18" style="font-size: 15px; font-weight: 500; color: #17202E">Card number</label><input id="f18" type="text" placeholder="1234 1234 1234 1234" style="width: 100%; box-sizing: border-box; height: 50px; padding: 0 16px; border: 1px solid #A8B1BD; border-radius: 10px; font-size: 16px; color: #17202E; background: #fff"></div><div style="flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 7px"><label for="f19" style="font-size: 15px; font-weight: 500; color: #17202E">Expiry date</label><input id="f19" type="text" placeholder="MM / YY" style="width: 100%; box-sizing: border-box; height: 50px; padding: 0 16px; border: 1px solid #A8B1BD; border-radius: 10px; font-size: 16px; color: #17202E; background: #fff"></div><div style="flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 7px"><label for="f20" style="font-size: 15px; font-weight: 500; color: #17202E">Security code</label><input id="f20" type="text" placeholder="CVC" style="width: 100%; box-sizing: border-box; height: 50px; padding: 0 16px; border: 1px solid #A8B1BD; border-radius: 10px; font-size: 16px; color: #17202E; background: #fff"></div></div><button type="button" style="width: 100%; min-height: 54px; border: 0; border-radius: 10px; background: {{button}}; color: #fff; font-size: 17px; font-weight: 600; cursor: pointer">Pay $1,250.00</button><div style="display: flex; flex-direction: column; gap: 12px; font-size: 13px; line-height: 1.5; color: #4F5968"><div style="display: flex; gap: 10px; align-items: flex-start"><input id="f21" type="checkbox" checked style="width: 18px; height: 18px; margin: 1px 0 0; flex-shrink: 0"><label for="f21">I have read, understood, and agree to the Terms &amp; Conditions, Refund Policy, and Privacy Policy.</label></div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 18px"><a href="#">Terms &amp; Conditions</a><a href="#">Refund Policy</a><a href="#">Privacy Policy</a></div></div></div></div><div style="display: flex; justify-content: center; padding: 28px 20px 48px"><div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #4F5968"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>256-bit SSL encrypted. Powered by Stripe</span></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#0F4C81","options":["#0F4C81","#7A1F3D","#14532D","#4C1D95"],"section":"Brand"},"button":{"editor":"color","default":"#C2410C","options":["#C2410C","#0F4C81","#9D174D","#166534"],"section":"Brand"},"$preview":{"width":1280,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() { return { brand: this.props.brand ?? '#0F4C81', button: this.props.button ?? '#C2410C' }; }
+}
+</script>
+</body>
+</html>
