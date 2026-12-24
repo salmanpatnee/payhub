@@ -5,6 +5,7 @@ use App\Models\Brand;
 use App\Models\Payment;
 use App\Models\SiteSetting;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Vite;
 use Illuminate\Support\Facades\Exceptions;
@@ -86,8 +87,10 @@ it('uses classic when nothing or an unknown value is saved', function () {
 it('still loads guest pages as classic when the table is missing', function () {
     $payment = Payment::factory()->kurv()->create();
     Schema::drop('site_settings');
+    Exceptions::fake();
 
     $this->get('/login')->assertOk()->assertInertia(gtHasTheme('classic'));
+    Exceptions::assertReported(QueryException::class);
     $this->get("/pay/{$payment->uuid}")->assertOk()->assertInertia(gtHasTheme('classic'));
 
     app()->detectEnvironment(fn () => 'production');

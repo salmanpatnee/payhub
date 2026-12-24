@@ -36,7 +36,9 @@ class CurrentGuestTheme
     {
         try {
             $value = SiteSetting::query()->whereKey(SiteSetting::GUEST_THEME)->value('value');
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            report($e);
+
             return GuestTheme::Classic;
         }
 
