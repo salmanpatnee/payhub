@@ -9,6 +9,8 @@ const BLACK = '#000000'
 export const GUEST_INK = '#17202e'
 /** The least contrast allowed between text and its background. */
 const MIN_CONTRAST = 4.5
+/** Below this a button is hard to tell apart from the white card, so it gets a darker edge. */
+const MIN_BUTTON_CONTRAST = 1.5
 /** The darkest of the near white surfaces brand colored text sits on. */
 const PAPER = '#f7f8fa'
 
@@ -85,6 +87,7 @@ export function brandPalette(brand: { primary_color: string; secondary_color?: s
             '--primary': button,
             '--primary-foreground': onButton,
             '--ring': contrast(button, WHITE) >= 3 ? button : GUEST_INK,
+            ...(contrast(button, WHITE) < MIN_BUTTON_CONTRAST ? { '--guest-button-edge': mix(GUEST_INK, button, 55) } : {}),
         } as Record<string, string>,
     }
 }

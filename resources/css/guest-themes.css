@@ -12,7 +12,13 @@
     font-size: 16px;
 }
 
+[data-guest-root][data-guest-themed] [data-slot='input'][aria-invalid='true'] {
+    border-color: var(--destructive);
+}
+
+/* --guest-button-edge is only set when the button color is too pale to see on a white card. */
 [data-guest-root][data-guest-themed] [data-slot='button'].w-full {
+    border: 1px solid var(--guest-button-edge, transparent);
     min-height: var(--guest-button-height, 54px);
     border-radius: var(--guest-button-radius, 8px);
     font-size: 16px;
@@ -20,7 +26,15 @@
 }
 
 [data-guest-root][data-guest-themed] [data-slot='button'][data-variant='outline'] {
-    border: 2px solid var(--guest-button);
+    border: 2px solid var(--guest-button-edge, var(--guest-button));
+}
+
+/* Paddle's frame is never narrower than 312px, so on small phones it uses some of the form's side padding. */
+@media (max-width: 400px) {
+    [data-guest-root][data-guest-themed] .paddle-checkout-container {
+        width: calc(100% + 26px);
+        margin-inline: -13px;
+    }
 }
 
 [data-guest-root][data-guest-themed] .ref-hero {
