@@ -32,9 +32,18 @@ export default defineConfig({
             ssr: 'resources/js/ssr.ts',
             refresh: true,
             fonts: [
+                // Staff pages and the classic guest theme.
                 bunny('Instrument Sans', {
                     weights: [400, 500, 600],
                 }),
+                // One set per guest theme (App\Enums\GuestTheme::fontAliases). A page loads only its own.
+                bunny('IBM Plex Sans', { weights: [400, 500, 600, 700] }),
+                bunny('IBM Plex Mono', { weights: [500, 600] }),
+                bunny('Sora', { weights: [400, 500, 600, 700] }),
+                bunny('Bricolage Grotesque', { weights: [600, 700] }),
+                bunny('Figtree', { weights: [400, 500, 600] }),
+                bunny('DM Sans', { weights: [400, 500, 600, 700] }),
+                bunny('Archivo', { weights: [400, 500, 600, 700, 800] }),
             ],
         }),
         inertia(),

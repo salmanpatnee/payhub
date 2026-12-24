@@ -1,7 +1,7 @@
 # 0023. Themes for guest pages
 
 **Date**: 2026-12-24
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
@@ -162,15 +162,15 @@ One row is used: `key = guest_theme`. No link to any other table. The table star
 
 No build approach is on record, so this uses thin end to end slices: one new theme all the way through first, then the rest.
 
-1. Add the `site_settings` migration, model, `GuestTheme` enum and `CurrentGuestTheme`, with tests for every fallback, satisfies **AC-1**, **AC-2**
-2. Share `guestTheme`, pass it to the error page, and turn `AuthLayout`, `PaymentLayout` and `Error.vue` into entry points with today's look moved into `classic`. Check nothing looks different, satisfies **AC-6**, **AC-10**, **AC-14**, **AC-16**
-3. Remove the PayHub name and icon from guest pages, including page data, the title rule and the reload between login and staff pages, satisfies **AC-11**
-4. Add the shared parts, `brandPalette.ts`, the `headline` slot with its colors and confetti, the button color variables in the provider forms, and `data-guest-root`. Check `classic` still looks the same, satisfies **AC-7**, **AC-8**, **AC-12**, **AC-16**
-5. Build `ledger` fully: login, pay, results in every payment state, error, font with its fallback, phone sizes and proof picture. Test a real payment, satisfies **AC-1**, **AC-2**, **AC-7**, **AC-9**, **AC-12**, **AC-13**, **AC-15**
-6. Build the Theme settings page, save route and preview, satisfies **AC-3**, **AC-4**, **AC-5**
-7. Build `midnight`, `banner`, `steps` and `poster` the same way, one at a time, satisfies **AC-1**, **AC-8**, **AC-12**, **AC-13**, **AC-15**
-8. Check all 13 providers in all six themes, make the six pictures, and run a last front end build, satisfies **AC-3**, **AC-6**, **AC-9**
-9. Update `docs/agent.md` and the pay page `AGENTS.md`, satisfies **AC-6**
+1. [x] Add the `site_settings` migration, model, `GuestTheme` enum and `CurrentGuestTheme`, with tests for every fallback, satisfies **AC-1**, **AC-2**
+2. [x] Share `guestTheme`, pass it to the error page, and turn `AuthLayout`, `PaymentLayout` and `Error.vue` into entry points with today's look moved into `classic`. Check nothing looks different, satisfies **AC-6**, **AC-10**, **AC-14**, **AC-16**
+3. [x] Remove the PayHub name and icon from guest pages, including page data, the title rule and the reload between login and staff pages, satisfies **AC-11**
+4. [x] Add the shared parts, `brandPalette.ts`, the `headline` slot with its colors and confetti, the button color variables in the provider forms, and `data-guest-root`. Check `classic` still looks the same, satisfies **AC-7**, **AC-8**, **AC-12**, **AC-16**
+5. [ ] Build `ledger` fully: login, pay, results in every payment state, error, font with its fallback, phone sizes and proof picture. Test a real payment (built and checked, only the real payment is left), satisfies **AC-1**, **AC-2**, **AC-7**, **AC-9**, **AC-12**, **AC-13**, **AC-15**
+6. [x] Build the Theme settings page, save route and preview, satisfies **AC-3**, **AC-4**, **AC-5**
+7. [x] Build `midnight`, `banner`, `steps` and `poster` the same way, one at a time, satisfies **AC-1**, **AC-8**, **AC-12**, **AC-13**, **AC-15**
+8. [x] Check all 13 providers in all six themes, make the six pictures, and run a last front end build, satisfies **AC-3**, **AC-6**, **AC-9**
+9. [x] Update `docs/agent.md` and the pay page `AGENTS.md`, satisfies **AC-6**
 
 ## Consequences
 

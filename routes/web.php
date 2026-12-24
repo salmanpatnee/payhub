@@ -46,6 +46,7 @@ use App\Http\Controllers\DodoWebhookController;
 use App\Http\Controllers\WhopPaymentController;
 use App\Http\Controllers\WhopWebhookController;
 use App\Http\Controllers\ZelleAccountController;
+use App\Support\CurrentGuestTheme;
 use App\Support\Navigation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
@@ -59,7 +60,10 @@ Route::get('/', function () {
 })->name('home');
 
 if (app()->isLocal()) {
-    Route::get('/dev/errors/{status}', fn (int $status) => Inertia::render('Error', ['status' => $status]))
+    Route::get('/dev/errors/{status}', fn (int $status) => Inertia::render('Error', [
+        'status' => $status,
+        'guestTheme' => CurrentGuestTheme::get()->value,
+    ]))
         ->whereNumber('status');
 }
 

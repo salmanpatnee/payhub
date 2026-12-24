@@ -22,9 +22,13 @@ function xsrfToken(): string {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
-/** The whole page (brand sidebar and result card), found from any node inside the layout. */
+/** The whole page (brand area and receipt), found from any node inside the layout. */
 export function pageRootFrom(inner: Element | null): HTMLElement | null {
-    return (inner?.closest('main')?.parentElement as HTMLElement | null) ?? (inner as HTMLElement | null)
+    return (
+        inner?.closest<HTMLElement>('[data-guest-root]') ??
+        inner?.closest('main')?.parentElement ??
+        (inner as HTMLElement | null)
+    )
 }
 
 // The capture is redrawn from a copy of the page, and that copy restarts every CSS animation at
@@ -59,6 +63,13 @@ const CAPTURE_CSS = `
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
+/** The capture paints this over the root's own background, so white text on a dark theme needs the real color. */
+function pageBackground(root: HTMLElement): string {
+    const color = getComputedStyle(root).backgroundColor
+
+    return color === '' || color === 'transparent' || color === 'rgba(0, 0, 0, 0)' ? '#ffffff' : color
+}
+
 async function capture(root: HTMLElement): Promise<Blob> {
     const style = document.createElement('style')
     style.textContent = CAPTURE_CSS
@@ -69,8 +80,9 @@ async function capture(root: HTMLElement): Promise<Blob> {
 
     try {
         // On a phone the page is one tall column that is stretched to the screen height, which left a
-        // blank band under the receipt. Cut the picture just below the receipt card instead.
-        const card = root.querySelector('.receipt-card')
+        // blank band under the receipt. Cut the picture just below the receipt card instead, or below the
+        // part a theme marks as the last one to show (a total under the receipt).
+        const card = root.querySelector('[data-proof-end]') ?? root.querySelector('.receipt-card')
         const stacked = window.matchMedia('(max-width: 1023px)').matches
         const height =
             stacked && card
@@ -83,7 +95,7 @@ async function capture(root: HTMLElement): Promise<Blob> {
         const base = {
             type: 'image/png',
             scale: Math.min(window.devicePixelRatio || 1, 2),
-            backgroundColor: '#ffffff',
+            backgroundColor: pageBackground(root),
             width: root.scrollWidth,
             height,
         } as const

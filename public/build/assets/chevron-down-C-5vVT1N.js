@@ -1,0 +1,1 @@
+import{H as e}from"./app-CLuazO85.js";var t=e(`ChevronDownIcon`,[[`path`,{d:`m6 9 6 6 6-6`,key:`qrunsl`}]]);export{t};
