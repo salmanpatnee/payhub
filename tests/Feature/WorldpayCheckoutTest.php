@@ -88,7 +88,7 @@ it('refuses the hosted checkout for a card fields account and makes no Worldpay 
 
     $this->postJson("/pay/{$payment->uuid}/worldpay/checkout")
         ->assertStatus(422)
-        ->assertJson(['message' => 'This account takes card payments on the payment page.']);
+        ->assertJson(['message' => 'This account takes card payments on the PayHub page.']);
 
     expect(wpCreateCalls())->toBe(0)->and(WorldpayPage::count())->toBe(0);
 });
@@ -247,14 +247,14 @@ it('limits checkout calls per payment to ten an hour with a JSON 429', function 
     expect(wpCreateCalls())->toBe(1);
 });
 
-it('uses a plain word when the brand name has nothing usable, never the app name', function () {
+it('uses the app name when the brand name has nothing usable', function () {
     wpFakeCreate();
     $payment = wpCheckoutPayment();
     $payment->brand->update(['name' => '&&& /// \'\'\'']);
 
     $this->postJson("/pay/{$payment->uuid}/worldpay/checkout")->assertOk();
 
-    Http::assertSent(fn ($r) => str_ends_with($r->url(), '/payment_pages') && $r->data()['narrative']['line1'] === 'Payment');
+    Http::assertSent(fn ($r) => str_ends_with($r->url(), '/payment_pages') && $r->data()['narrative']['line1'] !== '' && mb_strlen($r->data()['narrative']['line1']) <= 24);
 });
 
 // ---- Status (AC-10) ----

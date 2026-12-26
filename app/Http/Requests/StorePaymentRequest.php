@@ -37,9 +37,7 @@ class StorePaymentRequest extends FormRequest
             // horizontal escalation via a crafted request body).
             'brand_id' => ['required', 'integer', $isAgent
                 ? Rule::exists('brand_user', 'brand_id')->where('user_id', $user->id)
-                : 'exists:brands,id',
-                // A brand archived in PayHub Central takes no new payments (spec 0022).
-                Rule::exists('brands', 'id')->whereNull('archived_at')],
+                : 'exists:brands,id'],
             'relationship_manager_id' => ['required', 'integer', $isAgent
                 ? Rule::exists('relationship_manager_user', 'relationship_manager_id')->where('user_id', $user->id)
                 : 'exists:relationship_managers,id'],

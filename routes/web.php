@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuthorizenetAccountController;
+use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CloverAccountController;
 use App\Http\Controllers\Admin\KurvAccountController;
 use App\Http\Controllers\Admin\MpgsAccountController;
@@ -45,7 +46,6 @@ use App\Http\Controllers\DodoWebhookController;
 use App\Http\Controllers\WhopPaymentController;
 use App\Http\Controllers\WhopWebhookController;
 use App\Http\Controllers\ZelleAccountController;
-use App\Support\CurrentGuestTheme;
 use App\Support\Navigation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
@@ -59,10 +59,7 @@ Route::get('/', function () {
 })->name('home');
 
 if (app()->isLocal()) {
-    Route::get('/dev/errors/{status}', fn (int $status) => Inertia::render('Error', [
-        'status' => $status,
-        'guestTheme' => CurrentGuestTheme::get()->value,
-    ]))
+    Route::get('/dev/errors/{status}', fn (int $status) => Inertia::render('Error', ['status' => $status]))
         ->whereNumber('status');
 }
 
@@ -133,7 +130,8 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::resource('users', AdminUserController::class)
             ->except(['show']);
 
-        // Brands come from PayHub Central now (spec 0022): no create, edit or delete here.
+        Route::resource('brands', BrandController::class)
+            ->except(['show']);
 
         Route::resource('stripe-accounts', StripeAccountController::class)
             ->except(['show']);

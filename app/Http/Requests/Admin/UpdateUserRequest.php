@@ -41,10 +41,7 @@ class UpdateUserRequest extends FormRequest
                 'array',
                 Rule::when($this->input('role') === 'agent', ['min:1']),
             ],
-            // An archived brand is accepted only when the user is already mapped to it (spec 0022).
-            'brand_ids.*' => ['integer', Rule::exists('brands', 'id')->where(
-                fn ($q) => $q->whereNull('archived_at')->orWhereIn('id', $this->route('user')->brands()->pluck('brands.id')),
-            )],
+            'brand_ids.*' => ['integer', 'exists:brands,id'],
             'relationship_manager_ids' => [
                 Rule::requiredIf(fn () => $this->input('role') === 'agent'),
                 'array',

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3'
-import ResultHeadline from '@/components/guest/ResultHeadline.vue'
+import { XCircle } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import PaymentLayout from '@/layouts/PaymentLayout.vue'
 
@@ -34,16 +34,20 @@ const props = defineProps<{
     >
         <Head :title="`Payment unsuccessful — ${props.brand.name}`" />
 
-        <template #headline>
-            <ResultHeadline
-                compact
-                mark="failed"
-                title="Payment Failed"
-                description="We weren't able to process your payment. Please try again below."
-            />
-        </template>
-
         <div class="page-content space-y-7">
+            <!-- Icon + heading -->
+            <div class="text-center space-y-4">
+                <div class="icon-wrap mx-auto flex h-18 w-18 items-center justify-center rounded-full bg-red-50">
+                    <XCircle class="size-9 text-red-500" />
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight text-slate-900">Payment Failed</h1>
+                    <p class="text-sm text-slate-500 mt-1.5 leading-relaxed">
+                        We weren't able to process your payment. Please try again below.
+                    </p>
+                </div>
+            </div>
+
             <!-- Reason cards -->
             <div class="grid grid-cols-2 gap-3">
                 <div class="reason-card">
@@ -68,7 +72,7 @@ const props = defineProps<{
             <Button
                 as-child
                 size="lg"
-                class="w-full bg-[var(--guest-button,var(--brand-primary))] text-[color:var(--guest-button-text,#fff)] hover:bg-[var(--guest-button,var(--brand-primary))]/90 focus-visible:ring-[var(--guest-button,var(--brand-primary))]/50 font-semibold tracking-wide"
+                class="w-full bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary)]/90 focus-visible:ring-[var(--brand-primary)]/50 font-semibold tracking-wide"
             >
                 <a :href="`/pay/${payment.uuid}`">Try again</a>
             </Button>
@@ -81,9 +85,21 @@ const props = defineProps<{
     animation: contentIn 0.4s ease-out 0.2s both;
 }
 
+.icon-wrap {
+    animation: errorBounce 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.25s both;
+}
+
 @keyframes contentIn {
     from { opacity: 0; transform: translateY(12px); }
     to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes errorBounce {
+    0%   { opacity: 0; transform: scale(0.4); }
+    55%  { opacity: 1; transform: scale(1.12); }
+    75%  { transform: scale(0.94) rotate(-2deg); }
+    90%  { transform: scale(1.03) rotate(1deg); }
+    100% { transform: scale(1) rotate(0); opacity: 1; }
 }
 
 .reason-card {

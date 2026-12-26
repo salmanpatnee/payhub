@@ -18,9 +18,4 @@ class BrandFactory extends Factory
             'secondary_color' => strtoupper($this->faker->hexColor()),
         ];
     }
-
-    public function archived(): static
-    {
-        return $this->state(fn () => ['archived_at' => now()]);
-    }
 }

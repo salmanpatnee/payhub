@@ -40,7 +40,7 @@ class WorldpayPaymentController extends Controller
 
         // The hosted route never serves a card fields account (spec 0015 AC-2). No Worldpay call is made.
         if ($payment->worldpayAccount->isCardFields()) {
-            return response()->json(['message' => 'This account takes card payments on the payment page.'], 422);
+            return response()->json(['message' => 'This account takes card payments on the PayHub page.'], 422);
         }
 
         // Consent is enforced on the server, not only in the page (AC-6). Same code and message as NMI.
@@ -226,7 +226,7 @@ class WorldpayPaymentController extends Controller
 
     /**
      * The brand name Worldpay shows. Worldpay accepts 24 characters of letters, digits, space and - . ,
-     * so the name is made plain ASCII, cleaned, cut, and falls back to `Payment` when nothing is left.
+     * so the name is made plain ASCII, cleaned, cut, and falls back to the app name when nothing is left.
      */
     private function narrative(Payment $payment): string
     {
@@ -237,7 +237,7 @@ class WorldpayPaymentController extends Controller
 
         $line = $clean($payment->brand?->name);
 
-        return $line !== '' ? $line : 'Payment';
+        return $line !== '' ? $line : $clean((string) config('app.name'));
     }
 
     private function state(Payment $payment): string

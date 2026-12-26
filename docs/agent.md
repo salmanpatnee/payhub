@@ -75,18 +75,6 @@ Zelle details (holder name, email, optional mobile; currency is not an input, ne
 
 ---
 
-## Guest page themes (spec 0023)
-
-One look per site for every page seen without signing in: login, pay, result and error pages. An admin picks it in Settings, Theme (`theme.edit`, `theme.update`; admin only, agents and account users get 403). Six themes: `classic` (default, the original look), `ledger`, `midnight`, `banner`, `steps`, `poster`. `midnight`, `steps` and `poster` are hidden from the picker for now (`GuestTheme::HIDDEN`): they cannot be saved, but a site already using one keeps it.
-
-- The choice is one row in `site_settings` (`guest_theme`). Read it only through `App\Support\CurrentGuestTheme`: no row, an unknown value or a missing table all give `classic`, so a pay page never breaks because of a theme.
-- The preview (`settings/theme/preview/{theme}/{page}`, page is `login`, `pay` or `thanks`) uses sample data and saves nothing.
-- Layouts live in `resources/js/layouts/guest/{theme}/` (`AuthTheme`, `PayTheme`, `ErrorTheme`). `AuthLayout`, `PaymentLayout` and `Error.vue` only pick one. Shared parts are in `resources/js/components/guest/`.
-- Brand colors go through `resources/js/lib/brandPalette.ts`, which picks text that stays readable on any color.
-- Guest pages never show the PayHub name or icon: `App\Support\GuestPage` sets the title, the tab icon is blank, and there is no shared `name` prop. Going between login and a staff page reloads once.
-- Each page loads only its own theme's font (`App\Support\GuestFonts`). If a font is missing from the build, the default font is used and the error is reported.
-- To add a theme: one `GuestTheme` case, three layout files, its font in `vite.config.ts`, and a picture in `public/images/themes/{theme}.webp`.
-
 ## Reference / Order Code Format
 
 Payments have a `reference_code` integer column (auto-incremented, stored as integer cents, nullable).

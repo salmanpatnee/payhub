@@ -36,8 +36,8 @@ class PaddleCheckoutLinkController extends Controller
         return Inertia::render('ClientPayment/Unavailable', [
             'status' => 'cancelled',
             'brand' => [
-                'name' => $brand?->name ?? 'Payment',
-                'slug' => $brand?->slug ?? 'payment',
+                'name' => $brand?->name ?? 'PayHub',
+                'slug' => $brand?->slug ?? 'payhub',
                 'logo_url' => $brand?->logo_path ? asset('storage/'.$brand->logo_path) : null,
                 'primary_color' => $brand?->primary_color ?? '#0f172a',
                 'secondary_color' => $brand?->secondary_color ?? '#0f172a',
