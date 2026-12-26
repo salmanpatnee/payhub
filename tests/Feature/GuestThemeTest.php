@@ -248,6 +248,15 @@ it('loads only the font of the page in view', function () {
         ->assertSee('font-family: "Instrument Sans"', false)->assertDontSee('font-family: "Sora"', false);
 });
 
+it('does not repeat the page files in a Link header', function () {
+    // Ledger lists about 60 files. As a header that is over 8 KB, and the web server answers 500 by itself.
+    $this->withVite();
+    app(Vite::class)->useHotFile(storage_path('framework/testing/no-hot-file'));
+    gtSave('ledger');
+
+    $this->get('/login')->assertOk()->assertSee('rel="modulepreload"', false)->assertHeaderMissing('Link');
+});
+
 it('still opens the pay page when the theme font is missing from the build', function () {
     Exceptions::fake();
     $payment = Payment::factory()->kurv()->create();
