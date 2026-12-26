@@ -26,7 +26,7 @@ class ThemeController extends Controller
                 'value' => $theme->value,
                 'label' => $theme->label(),
                 'description' => $theme->description(),
-            ], GuestTheme::cases()),
+            ], GuestTheme::selectable()),
             'current' => CurrentGuestTheme::get()->value,
         ]);
     }

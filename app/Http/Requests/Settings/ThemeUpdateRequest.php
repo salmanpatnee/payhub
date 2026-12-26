@@ -17,7 +17,7 @@ class ThemeUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'theme' => ['required', 'string', Rule::enum(GuestTheme::class)],
+            'theme' => ['required', 'string', Rule::enum(GuestTheme::class)->only(GuestTheme::selectable())],
         ];
     }
 
