@@ -104,17 +104,29 @@ it('lets an admin save a theme that the next guest pages use', function () {
     $admin = gtUser('admin');
 
     $this->actingAs($admin)->get('/settings/theme')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
-        ->component('settings/Theme')->has('themes', 6)->where('current', 'classic'));
+        ->component('settings/Theme')->where('themes', fn ($themes) => $themes->pluck('value')->all() === ['classic', 'ledger', 'banner'])
+        ->where('current', 'classic'));
 
-    $this->actingAs($admin)->put('/settings/theme', ['theme' => 'midnight'])
+    $this->actingAs($admin)->put('/settings/theme', ['theme' => 'ledger'])
         ->assertSessionHasNoErrors()->assertRedirect('/settings/theme');
 
-    $this->actingAs($admin)->get('/settings/theme')->assertInertia(fn (AssertableInertia $page) => $page->where('current', 'midnight'));
+    $this->actingAs($admin)->get('/settings/theme')->assertInertia(fn (AssertableInertia $page) => $page->where('current', 'ledger'));
 
     auth()->logout();
-    $this->get('/login')->assertInertia(gtHasTheme('midnight'));
-    $this->get("/pay/{$payment->uuid}")->assertInertia(gtHasTheme('midnight'));
+    $this->get('/login')->assertInertia(gtHasTheme('ledger'));
+    $this->get("/pay/{$payment->uuid}")->assertInertia(gtHasTheme('ledger'));
 });
+
+it('refuses a hidden theme but keeps it on a site that already uses it', function (string $theme) {
+    gtSave($theme);
+    $admin = gtUser('admin');
+
+    $this->get('/login')->assertInertia(gtHasTheme($theme));
+    $this->actingAs($admin)->put('/settings/theme', ['theme' => 'ledger'])->assertSessionHasNoErrors();
+    $this->actingAs($admin)->put('/settings/theme', ['theme' => $theme])->assertSessionHasErrors('theme');
+
+    expect(SiteSetting::query()->whereKey(SiteSetting::GUEST_THEME)->value('value'))->toBe('ledger');
+})->with(['midnight', 'steps', 'poster']);
 
 it('refuses a value that is not a theme', function (mixed $value) {
     $this->actingAs(gtUser('admin'))->put('/settings/theme', ['theme' => $value])->assertSessionHasErrors('theme');

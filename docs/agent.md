@@ -77,7 +77,7 @@ Zelle details (holder name, email, optional mobile; currency is not an input, ne
 
 ## Guest page themes (spec 0023)
 
-One look per site for every page seen without signing in: login, pay, result and error pages. An admin picks it in Settings, Theme (`theme.edit`, `theme.update`; admin only, agents and account users get 403). Six themes: `classic` (default, the original look), `ledger`, `midnight`, `banner`, `steps`, `poster`.
+One look per site for every page seen without signing in: login, pay, result and error pages. An admin picks it in Settings, Theme (`theme.edit`, `theme.update`; admin only, agents and account users get 403). Six themes: `classic` (default, the original look), `ledger`, `midnight`, `banner`, `steps`, `poster`. `midnight`, `steps` and `poster` are hidden from the picker for now (`GuestTheme::HIDDEN`): they cannot be saved, but a site already using one keeps it.
 
 - The choice is one row in `site_settings` (`guest_theme`). Read it only through `App\Support\CurrentGuestTheme`: no row, an unknown value or a missing table all give `classic`, so a pay page never breaks because of a theme.
 - The preview (`settings/theme/preview/{theme}/{page}`, page is `login`, `pay` or `thanks`) uses sample data and saves nothing.

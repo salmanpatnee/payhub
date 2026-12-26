@@ -15,6 +15,22 @@ enum GuestTheme: string
     case Steps = 'steps';
     case Poster = 'poster';
 
+    /** Themes kept in the code but not offered in Settings for now. A site already using one keeps it. */
+    private const HIDDEN = [self::Midnight, self::Steps, self::Poster];
+
+    /**
+     * The themes an admin can pick.
+     *
+     * @return list<self>
+     */
+    public static function selectable(): array
+    {
+        return array_values(array_filter(
+            self::cases(),
+            fn (self $theme): bool => ! in_array($theme, self::HIDDEN, true),
+        ));
+    }
+
     public function label(): string
     {
         return match ($this) {
