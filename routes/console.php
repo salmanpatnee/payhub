@@ -3,6 +3,7 @@
 use App\Jobs\ResolveCloverChargeAttempt;
 use App\Models\CloverChargeAttempt;
 use App\Services\Authorizenet\AuthorizenetStalePaymentSweep;
+use App\Services\CentralBrands\SyncBrandsFromCentral;
 use App\Services\Kurv\KurvStalePaymentSweep;
 use App\Services\Mpgs\MpgsStaleAttemptSweep;
 use App\Services\Nmi\NmiStalePaymentSweep;
@@ -63,3 +64,13 @@ Schedule::command('paddle:cancel-expired-transactions')->everyTenMinutes()->with
 // Sales portal (spec 0020, AC-8): send completed payments to the portal, with retries. Needs the host cron
 // to run schedule:run every minute. Sends nothing until PORTAL_WEBHOOK_* are set.
 Schedule::command('portal:deliver-completed')->everyMinute()->withoutOverlapping(10);
+
+// Brands from PayHub Central (spec 0022, AC-2): copies the brand list into the local table. Central's ping does it at once; this hourly run is the safety net. Does nothing
+// until CENTRAL_BRANDS_URL and CENTRAL_BRANDS_TOKEN are both set. Never throws, so it cannot stop the scheduler.
+Schedule::call(function () {
+    $sync = app(SyncBrandsFromCentral::class);
+
+    if ($sync->isConfigured()) {
+        $sync->run();
+    }
+})->name('central:sync-brands')->hourly()->withoutOverlapping();

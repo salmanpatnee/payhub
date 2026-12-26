@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\CurrentGuestTheme;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -37,7 +38,8 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
-            'name' => config('app.name'),
+            // The look of the guest pages (spec 0023). The app name is never shared: clients would see it.
+            'guestTheme' => CurrentGuestTheme::get()->value,
             'auth' => [
                 'user' => $request->user() ? [
                     'id' => $request->user()->id,

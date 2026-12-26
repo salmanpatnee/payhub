@@ -48,4 +48,20 @@ return [
         'rate_limit' => 30,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Brands from PayHub Central (spec 0022)
+    |--------------------------------------------------------------------------
+    |
+    | Central's public base URL (HTTPS) and the plain token Central holds for this
+    | deployment. With either one empty, the brand sync is off. The token is read
+    | only inside FetchCentralBrands and never logged.
+    |
+    */
+
+    'brands' => [
+        'url' => env('CENTRAL_BRANDS_URL'),
+        'token' => env('CENTRAL_BRANDS_TOKEN'),
+    ],
+
 ];

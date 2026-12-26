@@ -61,7 +61,7 @@ class UserController extends Controller
         return Inertia::render('admin/users/Create', [
             'roles' => Role::pluck('name'),
             'accountsByCurrency' => $this->activeAccountOptionsByCurrency(),
-            'brands' => Brand::orderBy('name')->get(['id', 'name']),
+            'brands' => Brand::active()->orderBy('name')->get(['id', 'name']),
             'relationshipManagers' => RelationshipManager::active()->orderBy('name')->get(['id', 'name']),
         ]);
     }
@@ -99,7 +99,13 @@ class UserController extends Controller
             ),
             'roles' => Role::pluck('name'),
             'accountsByCurrency' => $this->activeAccountOptionsByCurrency(),
-            'brands' => Brand::orderBy('name')->get(['id', 'name']),
+            // Archived brands stay listed, marked, only for a brand this user is already mapped to (spec 0022).
+            'brands' => Brand::where(fn ($q) => $q->whereNull('archived_at')->orWhereIn('id', $user->brands()->pluck('brands.id')))
+                ->orderBy('name')->get(['id', 'name', 'archived_at'])
+                ->map(fn (Brand $brand) => [
+                    'id' => $brand->id,
+                    'name' => $brand->archived_at ? $brand->name.' (inactive)' : $brand->name,
+                ])->values(),
             'relationshipManagers' => RelationshipManager::active()->orderBy('name')->get(['id', 'name']),
         ]);
     }

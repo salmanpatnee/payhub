@@ -39,7 +39,7 @@ class StoreUserRequest extends FormRequest
                 'array',
                 Rule::when($this->input('role') === 'agent', ['min:1']),
             ],
-            'brand_ids.*' => ['integer', 'exists:brands,id'],
+            'brand_ids.*' => ['integer', Rule::exists('brands', 'id')->whereNull('archived_at')],
             'relationship_manager_ids' => [
                 Rule::requiredIf(fn () => $this->input('role') === 'agent'),
                 'array',

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
-import { Banknote, Building2, CreditCard, HeartPulse, Landmark, LayoutDashboard, Settings, UserCheck2, Users, Wallet } from 'lucide-vue-next';
+import { Banknote, CreditCard, HeartPulse, Landmark, LayoutDashboard, Settings, UserCheck2, Users, Wallet } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import CloverIcon from '@/components/icons/CloverIcon.vue';
@@ -30,7 +30,6 @@ const mainNavItems = computed((): NavItem[] => [
     ] : []),
     { title: 'Payments', href: '/payments', icon: CreditCard },
     ...(isAdmin.value ? [
-        { title: 'Brands', href: '/admin/brands', icon: Building2 } as NavItem,
         {
             title: 'Payment Gateways',
             href: '/admin/stripe-accounts',
