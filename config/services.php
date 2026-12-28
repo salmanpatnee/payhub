@@ -353,6 +353,16 @@ return [
         'three_ds_hosts' => [],
     ],
 
+    // Backstop sweep for a Square CreatePayment call that failed with a network error, timeout
+    // or 5xx (not a clean decline): square_payment_id never got saved, so payment.updated has
+    // nothing to correlate against. Names mirror kurv's sweep config exactly.
+    'square' => [
+        'min_age_seconds' => 120,
+        'lookup_gap_seconds' => 300,
+        'sweep_hours' => 72,
+        'lock_seconds' => 60,
+    ],
+
     // Card attempt lock (MPGS and Authorize.net): this many failed attempts pause the pay page.
     'card_lock' => [
         'max_attempts' => (int) env('CARD_LOCK_MAX_ATTEMPTS', 3),

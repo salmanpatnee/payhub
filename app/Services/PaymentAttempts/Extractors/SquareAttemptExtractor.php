@@ -18,7 +18,9 @@ class SquareAttemptExtractor implements AttemptExtractor
     public function extract(array $payload, array $context, Payment $payment): ?AttemptData
     {
         if (($context['source'] ?? null) === 'call') {
-            return $this->declinedCall($payload);
+            return ($context['event'] ?? null) === 'CREATE_PAYMENT_UNCLEAR'
+                ? $this->unclearCall($payload)
+                : $this->declinedCall($payload);
         }
 
         $squareStatus = (string) ($payload['status'] ?? '');
@@ -84,6 +86,7 @@ class SquareAttemptExtractor implements AttemptExtractor
                 ),
             ], fn ($v) => $v !== null && $v !== []),
             occurredAt: $occurred,
+            source: ($context['source'] ?? 'webhook'),
         );
     }
 
@@ -110,6 +113,27 @@ class SquareAttemptExtractor implements AttemptExtractor
                     $errors,
                 ),
             ], fn ($v) => $v !== null && $v !== []),
+            source: 'call',
+        );
+    }
+
+    /**
+     * A network error, timeout or 5xx during CreatePayment: Square may have still processed
+     * the charge, so this is not a decline — status stays 'pending', matching the payment's
+     * own status until the sweep (or a late webhook) resolves it. No event key: every attempt
+     * is its own row, same reasoning as declinedCall().
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function unclearCall(array $payload): AttemptData
+    {
+        $message = isset($payload['message']) ? (string) $payload['message'] : null;
+
+        return new AttemptData(
+            event: 'CREATE_PAYMENT_UNCLEAR',
+            status: 'pending',
+            reason: $message ?? 'Could not reach the payment processor.',
+            response: array_filter(['message' => $message], fn ($v) => $v !== null),
             source: 'call',
         );
     }

@@ -823,6 +823,8 @@ class ClientPaymentController extends Controller
      *
      * The response only correlates the Square payment id — the authoritative status write
      * still comes from the payment.updated webhook (CLAUDE.md rule: never trust client charge).
+     * When the call itself fails with an unclear outcome (not a clean decline), square_payment_id
+     * never gets saved here — SquareStalePaymentSweep / SquareChargeResolver is the backstop.
      */
     public function chargeSquare(Request $request, Payment $payment, PaymentAttemptLogger $attemptLogger): JsonResponse
     {
@@ -843,56 +845,132 @@ class ClientPaymentController extends Controller
             'verification_token' => ['nullable', 'string'],
         ]);
 
-        // Per-account SquareClient — NEVER a global token. app()->make() allows test mocking
-        // via app()->bind(SquareClient::class, ...).
-        $square = app()->make(SquareClient::class, [
-            'token' => $payment->squareAccount->access_token,
-            'options' => ['baseUrl' => $payment->squareAccount->environment === 'production'
-                ? Environments::Production->value
-                : Environments::Sandbox->value],
-        ]);
+        // A prior attempt may still be in flight or unresolved: refuse a new charge until the
+        // short pause clears or the sweep settles it (mirrors NMI's hasPossibleCharge guard).
+        if ($this->squareChargeInFlight($payment)) {
+            return response()->json(['ok' => false, 'error' => 'Your payment is still being confirmed. Please wait a moment and try again.'], 409);
+        }
+
+        $lock = Cache::lock("square-charge:{$payment->id}", 60);
+
+        if (! $lock->get()) {
+            return response()->json(['ok' => false, 'error' => 'Your payment is still being confirmed. Please wait a moment and try again.'], 409);
+        }
 
         try {
-            $response = $square->payments->create(new CreatePaymentRequest([
-                'idempotencyKey' => (string) Str::uuid(),
-                'sourceId' => $validated['source_id'],
-                'verificationToken' => $validated['verification_token'] ?? null,
-                'amountMoney' => new Money([
-                    'amount' => $payment->amount,                 // integer cents from DB — SEC-02, never from client
-                    'currency' => strtoupper($payment->currency), // 'USD' | 'GBP'
-                ]),
-                'locationId' => $payment->squareAccount->location_id,
-                'referenceId' => (string) $payment->formattedReferenceCode(),
-                'note' => $this->buildDescription($payment),
-            ]));
-        } catch (SquareApiException $e) {
-            // A 4xx is Square refusing the charge (a decline) and no webhook follows, so log it here (spec 0016).
-            // A 5xx is an unclear outcome, not a decline, so it is not logged. Never throws.
-            if ($e->getStatusCode() >= 400 && $e->getStatusCode() < 500) {
+            // Stamp before the call, unconditionally, so even a hard crash mid-request is still
+            // swept by SquareStalePaymentSweep — mirrors Kurv's kurv_charge_started_at.
+            $payment->update(['square_charge_started_at' => now()]);
+
+            // Short-lived guard against an immediate retry while this call's outcome is unclear.
+            // Cleared below only on a clean decline — an unclear or successful outcome leaves it
+            // set, since squareChargeInFlight()'s durable checks are what govern those instead.
+            Cache::put("square:pause:{$payment->id}", 1, now()->addSeconds((int) config('services.square.min_age_seconds', 120)));
+
+            // Per-account SquareClient — NEVER a global token. app()->make() allows test mocking
+            // via app()->bind(SquareClient::class, ...).
+            $square = app()->make(SquareClient::class, [
+                'token' => $payment->squareAccount->access_token,
+                'options' => ['baseUrl' => $payment->squareAccount->environment === 'production'
+                    ? Environments::Production->value
+                    : Environments::Sandbox->value],
+            ]);
+
+            try {
+                $response = $square->payments->create(new CreatePaymentRequest([
+                    'idempotencyKey' => (string) Str::uuid(),
+                    'sourceId' => $validated['source_id'],
+                    'verificationToken' => $validated['verification_token'] ?? null,
+                    'amountMoney' => new Money([
+                        'amount' => $payment->amount,                 // integer cents from DB — SEC-02, never from client
+                        'currency' => strtoupper($payment->currency), // 'USD' | 'GBP'
+                    ]),
+                    'locationId' => $payment->squareAccount->location_id,
+                    'referenceId' => (string) $payment->formattedReferenceCode(),
+                    'note' => $this->buildDescription($payment),
+                ]));
+            } catch (SquareApiException $e) {
+                // A 4xx is Square refusing the charge (a decline): no charge happened, so it is safe
+                // to retry immediately and no webhook follows, so log it here (spec 0016).
+                if ($e->getStatusCode() >= 400 && $e->getStatusCode() < 500) {
+                    $attemptLogger->record(PaymentProvider::Square, $payment, [
+                        'http_status' => $e->getStatusCode(),
+                        'errors' => array_map(fn ($error) => [
+                            'code' => $error->getCode(),
+                            'category' => $error->getCategory(),
+                            'detail' => $error->getDetail(),
+                        ], $e->getErrors()),
+                    ], ['source' => 'call', 'event' => 'CREATE_PAYMENT_DECLINED']);
+
+                    Cache::forget("square:pause:{$payment->id}");
+
+                    // Sanitized — never surface card data, tokens, or raw processor errors.
+                    return response()->json(['ok' => false, 'error' => 'Your payment could not be processed. Please check your card details and try again.'], 422);
+                }
+
+                // A 5xx is an unclear outcome, not a decline: Square may still process the charge
+                // despite it. Treat it exactly like the network-error case below — log it for
+                // visibility now, SquareStalePaymentSweep resolves it, and never invite a retry.
                 $attemptLogger->record(PaymentProvider::Square, $payment, [
-                    'http_status' => $e->getStatusCode(),
-                    'errors' => array_map(fn ($error) => [
-                        'code' => $error->getCode(),
-                        'category' => $error->getCategory(),
-                        'detail' => $error->getDetail(),
-                    ], $e->getErrors()),
-                ], ['source' => 'call', 'event' => 'CREATE_PAYMENT_DECLINED']);
+                    'message' => "Square returned a {$e->getStatusCode()} error: {$e->getMessage()}",
+                ], ['source' => 'call', 'event' => 'CREATE_PAYMENT_UNCLEAR']);
+
+                return response()->json(['ok' => false, 'error' => 'Could not reach the payment processor. Please try again.'], 502);
+            } catch (SquareException $e) {
+                // Unclear outcome (network error or timeout): Square may have still processed the
+                // charge. Log it for visibility now — SquareStalePaymentSweep resolves it within
+                // services.square.lookup_gap_seconds.
+                $attemptLogger->record(PaymentProvider::Square, $payment, [
+                    'message' => $e->getMessage(),
+                ], ['source' => 'call', 'event' => 'CREATE_PAYMENT_UNCLEAR']);
+
+                return response()->json(['ok' => false, 'error' => 'Could not reach the payment processor. Please try again.'], 502);
             }
 
-            // Sanitized — never surface card data, tokens, or raw processor errors.
-            return response()->json(['ok' => false, 'error' => 'Your payment could not be processed. Please check your card details and try again.'], 422);
-        } catch (SquareException) {
-            return response()->json(['ok' => false, 'error' => 'Could not reach the payment processor. Please try again.'], 502);
+            $squarePaymentId = $response->getPayment()?->getId();
+
+            if ($squarePaymentId) {
+                // Store for webhook correlation only. Do NOT set status to completed here.
+                $payment->update(['square_payment_id' => $squarePaymentId]);
+            }
+
+            return response()->json(['ok' => true]);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * True while a prior Square charge attempt on this payment is still unresolved: a short-lived
+     * pause right after a call, a known payment id waiting on the webhook, or the last logged
+     * attempt being an unclear outcome nothing has settled yet. Mirrors NmiPaymentController's
+     * pause-key + hasPossibleCharge() pair, but reads the shared payment_attempts table since
+     * Square has no dedicated attempt table of its own.
+     */
+    private function squareChargeInFlight(Payment $payment): bool
+    {
+        if (Cache::has("square:pause:{$payment->id}")) {
+            return true;
         }
 
-        $squarePaymentId = $response->getPayment()?->getId();
-
-        if ($squarePaymentId) {
-            // Store for webhook correlation only. Do NOT set status to completed here.
-            $payment->update(['square_payment_id' => $squarePaymentId]);
+        if ($payment->square_payment_id !== null && $payment->status === 'pending') {
+            return true;
         }
 
-        return response()->json(['ok' => true]);
+        // Diagnostic table only (spec 0016): a failure here must never block a charge attempt,
+        // same guarantee PaymentAttemptLogger itself gives its callers.
+        try {
+            $latest = $payment->paymentAttempts()
+                ->where('provider', PaymentProvider::Square->value)
+                ->latest('sequence')
+                ->first();
+        } catch (\Throwable $e) {
+            Log::warning('Square charge in-flight check could not read payment_attempts', ['payment_id' => $payment->id, 'error' => $e->getMessage()]);
+
+            return false;
+        }
+
+        return $latest !== null && $latest->event === 'CREATE_PAYMENT_UNCLEAR';
     }
 
     /**

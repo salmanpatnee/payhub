@@ -6,6 +6,7 @@ use App\Services\Authorizenet\AuthorizenetStalePaymentSweep;
 use App\Services\Kurv\KurvStalePaymentSweep;
 use App\Services\Mpgs\MpgsStaleAttemptSweep;
 use App\Services\Nmi\NmiStalePaymentSweep;
+use App\Services\Square\SquareStalePaymentSweep;
 use App\Services\Worldpay\WorldpayStalePaymentSweep;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -48,6 +49,13 @@ Schedule::call(new NmiStalePaymentSweep)
 // to 72 hours old. Read only, never creates a Kurv request, works with the sync queue.
 Schedule::call(new KurvStalePaymentSweep)
     ->name('kurv:sweep-stale-payments')->everyTenMinutes()->withoutOverlapping();
+
+// Backstop for Square payments: a synchronous CreatePayment call that failed with a network
+// error, timeout or 5xx (not a clean decline) leaves no trace to correlate payment.updated
+// against. Looks again at pending payments whose charge call started 2 minutes to 72 hours
+// ago. Read only, never creates a charge, works with the sync queue.
+Schedule::call(new SquareStalePaymentSweep)
+    ->name('square:sweep-stale-payments')->everyTenMinutes()->withoutOverlapping();
 
 // Ask Stripe whether each account can still take payments (spec 0004).
 // Schedule::call, not Schedule::command: a command spawns a subprocess via Symfony Process,
