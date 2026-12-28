@@ -50,7 +50,10 @@ Schedule::call(new KurvStalePaymentSweep)
     ->name('kurv:sweep-stale-payments')->everyTenMinutes()->withoutOverlapping();
 
 // Ask Stripe whether each account can still take payments (spec 0004).
-Schedule::command('stripe:check-health')->everyFifteenMinutes()->withoutOverlapping();
+// Schedule::call, not Schedule::command: a command spawns a subprocess via Symfony Process,
+// which needs proc_open — disabled on some shared hosts (Sentry PAYHUB-BACKEND-47).
+Schedule::call(fn () => Artisan::call('stripe:check-health'))
+    ->name('stripe:check-health')->everyFifteenMinutes()->withoutOverlapping();
 
 // Backstop for Worldpay payments (spec 0014, AC-11): looks again at payments whose newest hosted page is 2 minutes
 // to 72 hours old. Read only, never creates a page, works with the sync queue.
@@ -58,8 +61,12 @@ Schedule::call(new WorldpayStalePaymentSweep)
     ->name('worldpay:sweep-stale-payments')->everyTenMinutes()->withoutOverlapping();
 
 // Paddle (spec 0019, AC-8): cancel the Paddle transaction of an expired pending payment so it cannot be paid.
-Schedule::command('paddle:cancel-expired-transactions')->everyTenMinutes()->withoutOverlapping();
+// Schedule::call, not Schedule::command: see the proc_open note on stripe:check-health above.
+Schedule::call(fn () => Artisan::call('paddle:cancel-expired-transactions'))
+    ->name('paddle:cancel-expired-transactions')->everyTenMinutes()->withoutOverlapping();
 
 // Sales portal (spec 0020, AC-8): send completed payments to the portal, with retries. Needs the host cron
 // to run schedule:run every minute. Sends nothing until PORTAL_WEBHOOK_* are set.
-Schedule::command('portal:deliver-completed')->everyMinute()->withoutOverlapping(10);
+// Schedule::call, not Schedule::command: see the proc_open note on stripe:check-health above.
+Schedule::call(fn () => Artisan::call('portal:deliver-completed'))
+    ->name('portal:deliver-completed')->everyMinute()->withoutOverlapping(10);

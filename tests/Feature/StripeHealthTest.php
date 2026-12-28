@@ -163,7 +163,7 @@ it('only moves status_changed_at when the status changes', function () {
 // AC-5
 it('schedules the check every 15 minutes without overlapping', function () {
     $event = collect(app(Schedule::class)->events())
-        ->first(fn ($e) => str_contains($e->command, 'stripe:check-health'));
+        ->first(fn ($e) => $e->description === 'stripe:check-health');
 
     expect($event)->not->toBeNull()
         ->and($event->expression)->toBe('*/15 * * * *')
