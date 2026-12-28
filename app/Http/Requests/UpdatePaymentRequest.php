@@ -159,6 +159,8 @@ class UpdatePaymentRequest extends FormRequest
                 $payment->provider === PaymentProvider::Dodo && $payment->dodo_session_id !== null => ['dodo', 'dodo_account_id'],
                 // Paddle (spec 0019, AC-8): locked for good from the first transaction.
                 $payment->provider === PaymentProvider::Paddle && $payment->paddle_transaction_id !== null => ['paddle', 'paddle_account_id'],
+                // Square: locked for good from the first charge call.
+                $payment->provider === PaymentProvider::Square && $payment->square_charge_started_at !== null => ['square', 'square_account_id'],
                 default => [null, null],
             };
 
@@ -166,7 +168,7 @@ class UpdatePaymentRequest extends FormRequest
                 return;
             }
 
-            $brandChanged = in_array($provider, ['whop', 'kurv', 'nmi', 'worldpay', 'dodo', 'paddle'], true) && $this->input('brand_id') !== null
+            $brandChanged = in_array($provider, ['whop', 'kurv', 'nmi', 'worldpay', 'dodo', 'paddle', 'square'], true) && $this->input('brand_id') !== null
                 && (int) $this->input('brand_id') !== $payment->brand_id;
 
             $changed = $brandChanged || (int) round(((float) $this->input('amount')) * 100) !== $payment->amount

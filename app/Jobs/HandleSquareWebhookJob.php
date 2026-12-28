@@ -44,6 +44,24 @@ class HandleSquareWebhookJob implements ShouldQueue
             default => 0,
         };
 
+        // Zero rows matched: either already settled (fine, idempotent no-op) or genuinely
+        // orphaned (no payment has this id at all — square_payment_id never got saved because
+        // the synchronous create call failed with an unclear outcome; SquareStalePaymentSweep
+        // is the backstop, but this is still worth a warning since it's otherwise 100% silent).
+        if ($updated === 0 && $this->squareStatus !== null) {
+            $exists = Payment::where('square_payment_id', $this->squarePaymentId)
+                ->where('square_account_id', $this->squareAccountId)
+                ->exists();
+
+            if (! $exists) {
+                Log::warning('Square webhook could not correlate to any payment', [
+                    'square_account_id' => $this->squareAccountId,
+                    'square_payment_id' => $this->squarePaymentId,
+                    'square_status' => $this->squareStatus,
+                ]);
+            }
+        }
+
         // Dispatch email notification only for COMPLETED events where the DB write confirmed
         // new state (idempotency: $updated === 0 means already terminal, skip notification).
         if ($updated > 0 && $this->squareStatus === 'COMPLETED') {

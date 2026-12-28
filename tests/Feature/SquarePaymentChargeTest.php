@@ -3,6 +3,7 @@
 use App\Models\Payment;
 use App\Models\PaymentAttempt;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use Spatie\Permission\Models\Role;
@@ -239,16 +240,46 @@ it('gives each declined square attempt its own row in order', function () {
     expect(PaymentAttempt::where('payment_id', $payment->id)->orderBy('sequence')->pluck('sequence')->all())->toBe([1, 2]);
 });
 
-it('does not log a square 5xx or a network failure, since the outcome is unclear', function () {
+it('treats a square api 5xx as unclear, not a decline', function () {
     $payment = Payment::factory()->square()->create(['status' => 'pending']);
-
     mockSquareThrowing(squareDecline(500));
-    chargeSquare($payment->uuid, ['source_id' => 'cnon:a'])->assertStatus(422);
 
+    chargeSquare($payment->uuid, ['source_id' => 'cnon:a'])
+        ->assertStatus(502)
+        ->assertJson(['ok' => false, 'error' => 'Could not reach the payment processor. Please try again.']);
+
+    $row = PaymentAttempt::where('payment_id', $payment->id)->sole();
+    expect($row->provider)->toBe('square')
+        ->and($row->source)->toBe('call')
+        ->and($row->event)->toBe('CREATE_PAYMENT_UNCLEAR')
+        ->and($row->status)->toBe('pending')
+        ->and($payment->fresh()->status)->toBe('pending')
+        ->and($payment->fresh()->square_payment_id)->toBeNull();
+});
+
+it('logs a network failure as an unclear call for the sweep to resolve', function () {
+    $payment = Payment::factory()->square()->create(['status' => 'pending', 'amount' => 3300, 'currency' => 'usd']);
     mockSquareThrowing(new SquareException('network down'));
-    chargeSquare($payment->uuid, ['source_id' => 'cnon:b'], withConsent: false)->assertStatus(502);
 
-    expect(PaymentAttempt::count())->toBe(0);
+    chargeSquare($payment->uuid, ['source_id' => 'cnon:b'])->assertStatus(502);
+
+    $row = PaymentAttempt::where('payment_id', $payment->id)->sole();
+    expect($row->provider)->toBe('square')
+        ->and($row->source)->toBe('call')
+        ->and($row->event)->toBe('CREATE_PAYMENT_UNCLEAR')
+        ->and($row->status)->toBe('pending')
+        ->and($row->reason)->toBe('network down')
+        ->and($payment->fresh()->status)->toBe('pending')
+        ->and($payment->fresh()->square_payment_id)->toBeNull();
+});
+
+it('stamps square_charge_started_at before every call, even one that throws', function () {
+    $payment = Payment::factory()->square()->create(['status' => 'pending', 'square_charge_started_at' => null]);
+    mockSquareThrowing(new SquareException('timeout'));
+
+    chargeSquare($payment->uuid, ['source_id' => 'cnon:x'])->assertStatus(502);
+
+    expect($payment->fresh()->square_charge_started_at)->not->toBeNull();
 });
 
 it('still returns the same decline message when the attempt log is broken', function () {
@@ -271,4 +302,75 @@ it('masks card like digits in a square decline detail', function () {
 
     $row = PaymentAttempt::where('payment_id', $payment->id)->sole();
     expect($row->reason)->not->toContain('4111111111111111')->and($row->reason)->toContain('[masked]');
+});
+
+// ---- Double-charge guard: refuse a new charge while a prior attempt is unresolved ----
+
+it('refuses a new charge while the short pause key is set', function () {
+    $payment = Payment::factory()->square()->create(['status' => 'pending']);
+    Cache::put("square:pause:{$payment->id}", 1, now()->addMinute());
+    app()->bind(SquareClient::class, fn () => throw new RuntimeException('Square must not be called'));
+
+    chargeSquare($payment->uuid, ['source_id' => 'cnon:a'])
+        ->assertStatus(409)
+        ->assertJson(['ok' => false, 'error' => 'Your payment is still being confirmed. Please wait a moment and try again.']);
+});
+
+it('refuses a new charge while a known square_payment_id is still awaiting the webhook', function () {
+    $payment = Payment::factory()->square()->create(['status' => 'pending', 'square_payment_id' => 'sq_already_sent']);
+    app()->bind(SquareClient::class, fn () => throw new RuntimeException('Square must not be called'));
+
+    chargeSquare($payment->uuid, ['source_id' => 'cnon:a'])->assertStatus(409);
+});
+
+it('refuses a new charge while the latest attempt is an unresolved unclear call', function () {
+    $payment = Payment::factory()->square()->create(['status' => 'pending']);
+    PaymentAttempt::factory()->create([
+        'payment_id' => $payment->id,
+        'provider' => 'square',
+        'sequence' => 1,
+        'event' => 'CREATE_PAYMENT_UNCLEAR',
+        'status' => 'pending',
+        'source' => 'call',
+    ]);
+    app()->bind(SquareClient::class, fn () => throw new RuntimeException('Square must not be called'));
+
+    chargeSquare($payment->uuid, ['source_id' => 'cnon:a'])->assertStatus(409);
+});
+
+it('allows a new charge once a later attempt supersedes the unclear one', function () {
+    $payment = Payment::factory()->square()->create(['status' => 'pending']);
+    PaymentAttempt::factory()->create([
+        'payment_id' => $payment->id, 'provider' => 'square', 'sequence' => 1,
+        'event' => 'CREATE_PAYMENT_UNCLEAR', 'status' => 'pending', 'source' => 'call',
+    ]);
+    PaymentAttempt::factory()->create([
+        'payment_id' => $payment->id, 'provider' => 'square', 'sequence' => 2,
+        'event' => 'CREATE_PAYMENT_DECLINED', 'status' => 'failed', 'source' => 'call',
+    ]);
+    mockSquareClient();
+
+    chargeSquare($payment->uuid, ['source_id' => 'cnon:a'])->assertOk();
+});
+
+it('refuses a new charge while another request holds the per-payment lock', function () {
+    $payment = Payment::factory()->square()->create(['status' => 'pending']);
+    $lock = Cache::lock("square-charge:{$payment->id}", 60);
+    $lock->get();
+    app()->bind(SquareClient::class, fn () => throw new RuntimeException('Square must not be called'));
+
+    try {
+        chargeSquare($payment->uuid, ['source_id' => 'cnon:a'])->assertStatus(409);
+    } finally {
+        $lock->release();
+    }
+});
+
+it('clears the pause key on a clean decline so the next attempt is not blocked', function () {
+    $payment = Payment::factory()->square()->create(['status' => 'pending']);
+    mockSquareThrowing(squareDecline());
+    chargeSquare($payment->uuid, ['source_id' => 'cnon:a'])->assertStatus(422);
+
+    mockSquareClient();
+    chargeSquare($payment->uuid, ['source_id' => 'cnon:b'], withConsent: false)->assertOk();
 });

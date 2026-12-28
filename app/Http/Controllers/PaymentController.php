@@ -540,7 +540,8 @@ class PaymentController extends Controller
         $columns = [
             'stripe_account_id' => ['stripe_payment_intent_id'],
             'revolut_account_id' => ['revolut_order_id'],
-            'square_account_id' => ['square_payment_id'],
+            // Square's payment id and lookup times belong to the account that made them.
+            'square_account_id' => ['square_payment_id', 'square_charge_started_at', 'square_last_lookup_at'],
             // Viva has two ids scoped to the account: the order code (set when the pay
             // page creates the order) and the transaction id (set by the webhook).
             'viva_account_id' => ['viva_order_code', 'viva_transaction_id'],
@@ -615,6 +616,13 @@ class PaymentController extends Controller
         // A Worldpay payment that has a hosted page can no longer be removed, for good (spec 0014, AC-7).
         if ($payment->provider === PaymentProvider::Worldpay && $payment->worldpay_charge_started_at !== null) {
             Inertia::flash('toast', ['type' => 'error', 'message' => 'This payment has a Worldpay payment page and cannot be deleted.']);
+
+            return redirect()->back();
+        }
+
+        // A Square payment with a charge attempt may already have moved money and cannot be deleted.
+        if ($payment->provider === PaymentProvider::Square && $payment->square_charge_started_at !== null) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'This payment has a Square charge attempt and cannot be deleted.']);
 
             return redirect()->back();
         }

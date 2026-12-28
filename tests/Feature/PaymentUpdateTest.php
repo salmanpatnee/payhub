@@ -595,6 +595,75 @@ it('nulls clover_payment_id when the payment moves to another clover account', f
     expect($payment->clover_payment_id)->toBeNull();
 });
 
+// clearStaleProviderTransactionIds() must null square_payment_id and
+// square_last_lookup_at when the payment moves to another Square account —
+// otherwise the sweep resolves against the wrong account/location using a
+// reference the new account never issued. square_charge_started_at is left
+// null here on purpose: once it is set the new edit lock (below) blocks an
+// account switch outright, so this is the one state the switch can still
+// reach — same reachability shape as Worldpay's and Whop's own entries.
+it('nulls square_payment_id and square_last_lookup_at when the payment moves to another square account', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+
+    $brand = Brand::factory()->create();
+    $squareAccountA = SquareAccount::factory()->create(['is_active' => true, 'currency' => 'usd']);
+    $squareAccountB = SquareAccount::factory()->create(['is_active' => true, 'currency' => 'usd']);
+    $rm = RelationshipManager::factory()->create();
+
+    $payment = Payment::factory()->create([
+        'user_id' => $admin->id,
+        'brand_id' => $brand->id,
+        'square_account_id' => $squareAccountA->id,
+        'provider' => 'square',
+        'stripe_account_id' => null,
+        'currency' => 'usd',
+        'square_payment_id' => 'payment_on_account_a',
+        'square_last_lookup_at' => now()->subMinute(),
+        'status' => 'pending',
+    ]);
+
+    $this->actingAs($admin)
+        ->patch("/payments/{$payment->uuid}", updateSquarePayload($brand, $squareAccountB, $rm))
+        ->assertRedirect("/payments/{$payment->uuid}")
+        ->assertSessionHasNoErrors();
+
+    $payment->refresh();
+    expect($payment->square_account_id)->toBe($squareAccountB->id);
+    expect($payment->square_payment_id)->toBeNull();
+    expect($payment->square_last_lookup_at)->toBeNull();
+});
+
+it('locks amount, currency, account and brand once a square charge call has started', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+
+    $payment = Payment::factory()->square()->create(['amount' => 2500, 'square_charge_started_at' => now()]);
+    $account = $payment->squareAccount;
+    $brand = Brand::factory()->create();
+    $rm = RelationshipManager::factory()->create();
+
+    $this->actingAs($admin)->patch("/payments/{$payment->uuid}", updateSquarePayload($brand, $account, $rm) + [
+        'amount' => '30.00',
+    ])->assertSessionHasErrors('amount');
+
+    expect($payment->fresh()->amount)->toBe(2500);
+});
+
+it('blocks deleting a square payment that has a charge attempt and allows it before one exists', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+
+    $started = Payment::factory()->square()->create(['square_charge_started_at' => now()]);
+    $fresh = Payment::factory()->square()->create();
+
+    $this->actingAs($admin)->delete("/payments/{$started->uuid}");
+    expect(Payment::find($started->id))->not->toBeNull();
+
+    $this->actingAs($admin)->delete("/payments/{$fresh->uuid}");
+    expect(Payment::find($fresh->id))->toBeNull();
+});
+
 it('admin can set a country on a payment and invalid codes are rejected', function () {
     $admin = User::factory()->create();
     $admin->assignRole('admin');

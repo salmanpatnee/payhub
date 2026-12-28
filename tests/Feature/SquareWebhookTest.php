@@ -4,6 +4,7 @@ use App\Jobs\HandleSquareWebhookJob;
 use App\Models\Payment;
 use App\Models\SquareAccount;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Spatie\Permission\Models\Role;
@@ -235,4 +236,47 @@ it('inactive square account acknowledges with 200 and does not process', functio
     squarePost("/webhook/square/{$account->id}", $payload, $sig)->assertStatus(200);
 
     expect($payment->fresh()->status)->toBe('pending');
+});
+
+it('warns when a webhook names a square_payment_id that matches no payment at all', function () {
+    Log::spy();
+
+    $account = SquareAccount::factory()->create();
+    $account->webhook_signature_key = 'sq_sig_key_orphan';
+    $account->save();
+
+    // No payment created with this square_payment_id — this is the confirmed bug's silent
+    // failure mode: the synchronous create call never saved an id, so a later real decline
+    // (or completion) from Square has nothing to correlate against.
+    $payload = squarePaymentUpdatedPayload('evt_orphan', 'sq_pay_never_saved', 'FAILED');
+    $sig = squareSignature($account, $payload, 'sq_sig_key_orphan');
+
+    squarePost("/webhook/square/{$account->id}", $payload, $sig)->assertStatus(200);
+
+    Log::shouldHaveReceived('warning')
+        ->with('Square webhook could not correlate to any payment', Mockery::on(fn ($context) => $context['square_payment_id'] === 'sq_pay_never_saved'
+            && $context['square_status'] === 'FAILED'))
+        ->once();
+});
+
+it('does not warn when a webhook replays an already-settled payment (idempotent no-op)', function () {
+    Log::spy();
+
+    $account = SquareAccount::factory()->create();
+    $account->webhook_signature_key = 'sq_sig_key_settled';
+    $account->save();
+
+    Payment::factory()->square()->create([
+        'status' => 'completed',
+        'square_payment_id' => 'sq_pay_settled',
+        'square_account_id' => $account->id,
+        'paid_at' => now(),
+    ]);
+
+    $payload = squarePaymentUpdatedPayload('evt_settled', 'sq_pay_settled', 'COMPLETED');
+    $sig = squareSignature($account, $payload, 'sq_sig_key_settled');
+
+    squarePost("/webhook/square/{$account->id}", $payload, $sig)->assertStatus(200);
+
+    Log::shouldNotHaveReceived('warning');
 });
