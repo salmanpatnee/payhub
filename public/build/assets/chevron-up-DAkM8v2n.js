@@ -1,0 +1,1 @@
+import{H as e}from"./app-Dae0uQo6.js";var t=e(`ChevronUpIcon`,[[`path`,{d:`m18 15-6-6-6 6`,key:`153udz`}]]);export{t};
