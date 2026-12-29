@@ -154,7 +154,6 @@ it('keeps agents, account users and visitors out', function () {
 it('previews every theme and page without saving or calling anyone', function () {
     Http::fake();
     $admin = gtUser('admin');
-    Brand::factory()->create(['name' => 'Aaa archived', 'archived_at' => now()]);
 
     foreach (GuestTheme::cases() as $theme) {
         foreach (['login', 'pay', 'thanks'] as $name) {

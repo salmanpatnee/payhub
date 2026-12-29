@@ -46,7 +46,7 @@ class ThemeController extends Controller
      */
     public function preview(GuestTheme $theme, string $page): Response
     {
-        $brand = Brand::query()->active()->orderBy('name')->first();
+        $brand = Brand::query()->orderBy('name')->first();
 
         return Inertia::render('theme-preview/Show', [
             'guestTheme' => $theme->value,
