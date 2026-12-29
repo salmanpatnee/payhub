@@ -43,18 +43,6 @@ enum GuestTheme: string
         };
     }
 
-    public function description(): string
-    {
-        return match ($this) {
-            self::Classic => 'The original look: a brand color side panel with the form next to it.',
-            self::Ledger => 'One paper invoice sheet with the order on top and the form below.',
-            self::Midnight => 'A dark page with a white form card and the order beside it.',
-            self::Banner => 'A wide color band with the amount and a card over its edge.',
-            self::Steps => 'A numbered path: review the order, pay, get the receipt.',
-            self::Poster => 'Very large type, sharp corners and a full width amount.',
-        };
-    }
-
     /**
      * The font names this theme needs, as listed in vite.config.ts.
      *

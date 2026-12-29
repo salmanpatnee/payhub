@@ -25,7 +25,6 @@ class ThemeController extends Controller
             'themes' => array_map(fn (GuestTheme $theme): array => [
                 'value' => $theme->value,
                 'label' => $theme->label(),
-                'description' => $theme->description(),
             ], GuestTheme::selectable()),
             'current' => CurrentGuestTheme::get()->value,
         ]);

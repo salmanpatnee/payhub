@@ -63,7 +63,7 @@ New table `site_settings`:
 One row is used: `key = guest_theme`. No link to any other table. The table starts empty, which means `classic`.
 
 **Server pieces**:
-- `App\Enums\GuestTheme` (string enum) with the six values, `label()`, `description()` and `fontAliases()`.
+- `App\Enums\GuestTheme` (string enum) with the six values, `label()` and `fontAliases()`.
 - `App\Models\SiteSetting`.
 - `App\Support\CurrentGuestTheme::get(): GuestTheme`. Reads the row once per request, with no cache store. Any database error or unknown value returns `Classic` and never throws.
 - `HandleInertiaRequests` shares `guestTheme`. The shared `name` is removed for all pages: its only reader is the unused `AuthSplitLayout.vue`, which is deleted with it.
@@ -74,7 +74,7 @@ One row is used: `key = guest_theme`. No link to any other table. The table star
 
 | Endpoint | Method | Key inputs | Key outputs | Key errors |
 |---|---|---|---|---|
-| `/settings/theme` (`theme.edit`) | GET | none | page `settings/Theme`: `themes[]` (value, label, description), `current` | 403 not admin |
+| `/settings/theme` (`theme.edit`) | GET | none | page `settings/Theme`: `themes[]` (value, label), `current` | 403 not admin |
 | `/settings/theme` (`theme.update`) | PUT | `theme`: string, required, one of the enum | redirect back with a success toast | 403, 422 unknown theme |
 | `/settings/theme/preview/{theme}/{page}` (`theme.preview`) | GET | `theme`: enum, `page`: `login`, `pay` or `thanks` | page `theme-preview/Show` with sample data | 403, 404 unknown theme or page |
 
@@ -128,7 +128,7 @@ One row is used: `key = guest_theme`. No link to any other table. The table star
 | Action | Value | Source |
 |---|---|---|
 | Any guest page | active theme | `site_settings.value` where `key = guest_theme`, else `classic` |
-| Theme page | names and descriptions | `GuestTheme::label()` and `description()` |
+| Theme page | names | `GuestTheme::label()` |
 | Theme page | pictures | `public/images/themes/{theme}.webp`, screenshots of the finished pay pages, loaded through `withBase()` |
 | Pay and result pages | colors, logo, name | the payment's brand (`brandProps`) |
 | Pay and result pages | amount, order code, service, package | the existing `payment` page props |

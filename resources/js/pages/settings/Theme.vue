@@ -11,7 +11,7 @@ import { withBase } from '@/lib/basePath';
 import { edit, preview } from '@/routes/theme';
 
 const props = defineProps<{
-    themes: { value: string; label: string; description: string }[];
+    themes: { value: string; label: string }[];
     current: string;
 }>();
 
@@ -53,28 +53,23 @@ const selected = ref(props.current);
                         loading="lazy"
                         class="aspect-[16/11] w-full border-b bg-muted object-cover object-top"
                     />
-                    <span class="flex items-start gap-3 p-4">
+                    <span class="flex items-center gap-3 p-4">
                         <input
                             v-model="selected"
                             type="radio"
                             name="theme"
                             :value="theme.value"
-                            class="mt-1 accent-primary"
+                            class="accent-primary"
                         />
-                        <span class="space-y-1">
-                            <span
-                                class="flex items-center gap-2 text-sm font-medium"
+                        <span
+                            class="flex items-center gap-2 text-sm font-medium"
+                        >
+                            {{ theme.label }}
+                            <Badge
+                                v-if="theme.value === current"
+                                variant="secondary"
+                                >In use</Badge
                             >
-                                {{ theme.label }}
-                                <Badge
-                                    v-if="theme.value === current"
-                                    variant="secondary"
-                                    >In use</Badge
-                                >
-                            </span>
-                            <span class="block text-sm text-muted-foreground">{{
-                                theme.description
-                            }}</span>
                         </span>
                     </span>
                 </label>
