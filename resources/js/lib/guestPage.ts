@@ -12,20 +12,12 @@ export function isGuestPage(component: string): boolean {
 }
 
 /**
- * Logging in, logging out or a session running out swaps the page without a full load, so the font, tab icon
- * and title of the old page would stay. True when the move goes between a login page and a staff page.
+ * Logging in, logging out or a session running out swaps the page without a full load, so the font of
+ * the old page would stay. True when the move goes between a login page and a staff page.
  */
 export function needsFullLoad(from: string, to: string): boolean {
     const fromAuth = from.startsWith('auth/')
     const toAuth = to.startsWith('auth/')
 
     return fromAuth !== toAuth && !isGuestPage(fromAuth ? to : from)
-}
-
-export function pageTitle(title: string, component: string, appName: string): string {
-    if (isGuestPage(component)) {
-        return title
-    }
-
-    return title ? `${title} - ${appName}` : appName
 }

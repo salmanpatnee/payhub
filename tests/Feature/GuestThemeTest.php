@@ -199,13 +199,14 @@ it('loads the pay page of each provider in each theme without the app name', fun
     'dodo' => 'dodo', 'paddle' => 'paddle',
 ]);
 
-it('hides the app name on login and error pages and keeps it for staff', function () {
+it('hides the app name and icon in the browser tab on every page', function () {
     config(['app.name' => 'PayHub']);
 
     $login = $this->get('/login')->assertOk()->assertSee('<title>Log in</title>', false)->assertDontSee('favicon.svg');
     expect($login->viewData('page')['props'])->not->toHaveKey('name');
 
-    $this->actingAs(gtUser('admin'))->get('/settings/theme')->assertSee('PayHub</title>', false)->assertSee('favicon.svg');
+    $this->actingAs(gtUser('admin'))->get('/settings/theme')->assertOk()
+        ->assertSee('href="data:,"', false)->assertDontSee('PayHub</title>', false)->assertDontSee('favicon.svg');
 
     app()->detectEnvironment(fn () => 'production');
     $this->get('/no-such-page')->assertNotFound()->assertDontSee('PayHub</title>', false)->assertDontSee('favicon.svg');

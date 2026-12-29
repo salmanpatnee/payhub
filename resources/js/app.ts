@@ -8,16 +8,11 @@ import AuthLayout from '@/layouts/AuthLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { installBasePath } from '@/lib/basePath';
 import { initializeFlashToast } from '@/lib/flashToast';
-import { needsFullLoad, pageTitle } from '@/lib/guestPage';
+import { needsFullLoad } from '@/lib/guestPage';
 
 // Must run before the first request so every path gets the folder prefix when served from a folder.
 installBasePath();
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
-
-// Inertia gives the title callback only the title. The layout callback runs first for every page, so it
-// remembers which page the title belongs to.
-let titleComponent = '';
 let currentComponent = '';
 
 router.on('navigate', (event) => {
@@ -31,10 +26,7 @@ router.on('navigate', (event) => {
 });
 
 createInertiaApp({
-    title: (title) => pageTitle(title, titleComponent, appName),
     layout: (name) => {
-        titleComponent = name;
-
         switch (true) {
             case name === 'Welcome':
             case name === 'Error':
