@@ -16,7 +16,6 @@ full manage rights as admin (see the Bank Accounts section below).
 
 | Nav item        | Admin | Agent | Account |
 |-----------------|-------|-------|---------|
-| Brands          | ✓     | ✗     | ✗       |
 | Stripe Accounts | ✓     | ✗     | ✗       |
 | Square Accounts | ✓     | ✗     | ✗       |
 | Users           | ✓     | ✗     | ✗       |
@@ -24,6 +23,8 @@ full manage rights as admin (see the Bank Accounts section below).
 | Bank Accounts   | ✓ (manage) | ✓ (own assigned, view only) | ✓ (manage) |
 | Zelle Accounts  | ✓ (manage) | ✓ (own assigned, view only) | ✓ (manage) |
 | Settings        | ✓     | ✗     | ✗       |
+
+Brands have no page here: they are managed in PayHub Central and copied in (spec 0022, `app/Services/CentralBrands/AGENTS.md`).
 
 ### Implementation rules
 
@@ -241,7 +242,7 @@ Eighth provider (`payments.provider = whop`). Spec: `docs/specs/0009-whop-paymen
 
 - Admin CRUD at `admin/whop-accounts` (test connection, activate/deactivate). `api_key` and `webhook_secret` use the `encrypted` cast and are not mass-assignable. Only one active account per Whop company id. `checkout_mode` is `embed` or `redirect`.
 - Register the webhook with `php artisan whop:register-webhook {account?} --url=https://<host>/webhook/whop/{account}` (stores the secret), or create it in Whop's dashboard (events `payment.succeeded`, `payment.failed`) and paste the `ws_` secret into the account's edit form.
-- No currency lock: USD and GBP only. The checkout is sent with local currency pricing off and card as the only payment method.
+- No currency lock: USD and GBP only. The checkout is sent with local currency pricing off. PayHub sends no payment method list, so the methods shown follow each Whop account's own checkout settings.
 - Without a public webhook URL a Whop payment stays `pending`. Local `*.test` addresses cannot be reached by Whop; use staging or a tunnel. With `QUEUE_CONNECTION=database` run a queue worker, with `sync` the webhook completes the payment in the same request.
 
 ### Sandbox testing notes
