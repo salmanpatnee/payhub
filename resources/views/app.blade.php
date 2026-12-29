@@ -21,19 +21,14 @@
         {{-- The folder PayHub is served from ("/payhub"), empty at the top of a domain. A meta tag, not an inline script, because the production CSP blocks inline scripts. Read by resources/js/lib/basePath.ts. --}}
         <meta name="app-base" content="{{ request()->getBasePath() }}">
 
-        {{-- Guest pages never show the PayHub name or icon (spec 0023). --}}
-        @if (\App\Support\GuestPage::matches($page['component']))
-            <link rel="icon" href="data:,">
-        @else
-            <link rel="icon" href="{{ asset('favicon.svg') }}?v=3" type="image/svg+xml">
-            <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}?v=3">
-        @endif
+        {{-- No page shows the PayHub name or icon in the browser tab. The blank icon also stops the browser asking for /favicon.ico. --}}
+        <link rel="icon" href="data:,">
 
         {!! \App\Support\GuestFonts::tags($page) !!}
 
         @vite(['resources/css/app.css', 'resources/js/app.ts', "resources/js/pages/{$page['component']}.vue"])
         <x-inertia::head>
-            <title>{{ \App\Support\GuestPage::matches($page['component']) ? \App\Support\GuestPage::title($page) : config('app.name', 'Laravel') }}</title>
+            <title>{{ \App\Support\GuestPage::matches($page['component']) ? \App\Support\GuestPage::title($page) : 'Loading' }}</title>
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">

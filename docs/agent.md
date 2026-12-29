@@ -83,7 +83,7 @@ One look per site for every page seen without signing in: login, pay, result and
 - The preview (`settings/theme/preview/{theme}/{page}`, page is `login`, `pay` or `thanks`) uses sample data and saves nothing.
 - Layouts live in `resources/js/layouts/guest/{theme}/` (`AuthTheme`, `PayTheme`, `ErrorTheme`). `AuthLayout`, `PaymentLayout` and `Error.vue` only pick one. Shared parts are in `resources/js/components/guest/`.
 - Brand colors go through `resources/js/lib/brandPalette.ts`, which picks text that stays readable on any color.
-- Guest pages never show the PayHub name or icon: `App\Support\GuestPage` sets the title, the tab icon is blank, and there is no shared `name` prop. Going between login and a staff page reloads once.
+- Guest pages never show the PayHub name or icon: `App\Support\GuestPage` sets the title, the tab icon is blank, and there is no shared `name` prop. Going between login and a staff page reloads once. Staff pages show no name or icon in the browser tab either, only the page title.
 - Each page loads only its own theme's font (`App\Support\GuestFonts`). If a font is missing from the build, the default font is used and the error is reported.
 - To add a theme: one `GuestTheme` case, three layout files, its font in `vite.config.ts`, and a picture in `public/images/themes/{theme}.webp`.
 
