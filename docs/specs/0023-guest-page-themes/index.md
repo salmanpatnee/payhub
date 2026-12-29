@@ -1,7 +1,7 @@
 # 0023. Themes for guest pages
 
 **Date**: 2026-12-24
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
