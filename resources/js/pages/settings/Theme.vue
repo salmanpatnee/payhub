@@ -35,11 +35,7 @@ const selected = ref(props.current);
         :options="{ preserveScroll: true }"
         v-slot="{ errors, processing }"
     >
-        <Heading
-            variant="small"
-            title="Theme"
-            description="The look of this site's login, payment and error pages. Payment pages keep each brand's own colors and logo."
-        />
+        <Heading variant="small" title="Theme" />
 
         <fieldset class="grid gap-5 sm:grid-cols-2">
             <legend class="sr-only">Choose a theme</legend>
