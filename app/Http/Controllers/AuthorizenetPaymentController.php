@@ -38,7 +38,7 @@ class AuthorizenetPaymentController extends Controller
         $account = $this->payableAccount($payment);
 
         if ($account === null) {
-            return $this->notPayable();
+            return $this->isSwitchedOff($payment) ? $this->switchedOff() : $this->notPayable();
         }
 
         if (app(CardLockGuard::class)->isLocked($payment)) {
@@ -291,6 +291,22 @@ class AuthorizenetPaymentController extends Controller
     private function notPayable(): JsonResponse
     {
         return response()->json(['message' => 'This payment can no longer be paid.'], 422);
+    }
+
+    /**
+     * A still unpaid payment on a deactivated account: the link stays open, paying is refused.
+     */
+    private function isSwitchedOff(Payment $payment): bool
+    {
+        return $payment->provider === PaymentProvider::Authorizenet
+            && $payment->status === 'pending'
+            && $payment->authorizenet_transaction_id === null
+            && $payment->authorizenetAccount?->is_active === false;
+    }
+
+    private function switchedOff(): JsonResponse
+    {
+        return response()->json(['message' => 'Something went wrong. Please try again later.'], 503);
     }
 
     private function pauseKey(Payment $payment): string

@@ -234,12 +234,6 @@ it('refuses a charge for a payment that cannot be paid, with no gateway call', f
 })->with([
     'completed' => [fn () => anetPayment(['status' => 'completed'])],
     'transaction already exists' => [fn () => anetPayment(['authorizenet_transaction_id' => '60000001'])],
-    'inactive account' => [function () {
-        $payment = anetPayment();
-        $payment->authorizenetAccount->update(['is_active' => false]);
-
-        return $payment;
-    }],
     'no public client key' => [function () {
         $payment = anetPayment();
         $payment->authorizenetAccount->update(['public_client_key' => null]);
@@ -248,6 +242,27 @@ it('refuses a charge for a payment that cannot be paid, with no gateway call', f
     }],
     'another provider' => [fn () => Payment::factory()->create(['status' => 'pending'])],
 ]);
+
+it('keeps the pay page open for a deactivated account but refuses to charge', function () {
+    fakeAnet();
+    $payment = anetPayment();
+    $payment->authorizenetAccount->update(['is_active' => false]);
+
+    $this->get(route('pay.show', $payment))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('ClientPayment/PayAuthorizenet'));
+
+    Http::fake();
+
+    $this->postJson(route('pay.authorizenet.charge', $payment), chargeBody())
+        ->assertStatus(503)
+        ->assertExactJson(['message' => 'Something went wrong. Please try again later.']);
+
+    Http::assertNotSent(fn (Request $request) => isset($request->data()['createTransactionRequest']));
+
+    expect($payment->refresh()->status)->toBe('pending')
+        ->and($payment->authorizenetChargeAttempts()->count())->toBe(0);
+});
 
 it('rejects bad charge input with no gateway call', function (array $overrides) {
     fakeAnet();
