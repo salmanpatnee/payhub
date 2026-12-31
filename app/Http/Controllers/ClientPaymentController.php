@@ -118,7 +118,8 @@ class ClientPaymentController extends Controller
         $account = $payment->authorizenetAccount;
 
         // No public client key means Accept.js cannot run: treat the account as unavailable.
-        abort_unless($account?->is_active && $account->public_client_key, 404);
+        // A deactivated account still shows the page, so shared links open; the charge is refused.
+        abort_unless($account?->public_client_key, 404);
 
         // A returning client whose payment finished at the gateway sees the right page at once.
         app(AuthorizenetInvoiceLookup::class)->lookup($payment);
