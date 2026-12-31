@@ -69,10 +69,13 @@ Last updated: 2026-12-31
 | Native select    | `h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs` |
 | Masked saved key | `h-9 rounded-md border border-input bg-muted/30 px-3 font-mono text-muted-foreground` |
 | Warning text     | `text-amber-600 dark:text-amber-400` |
-| Footer           | `flex justify-end`, submit button with a `mr-1 size-4` icon |
+| Footer           | `flex justify-between`: `Button variant="outline"` "Test connection" left, submit right, each with a `mr-1 size-4` icon |
+| Test result      | `flex items-center gap-2 rounded-md px-3 py-2 text-sm`, ok `bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-400`, fail `bg-destructive/10 text-destructive` |
 
 **Pattern notes:**
 - A saved secret is never sent to the page. Show dots and an empty password input to replace it.
+- "Test connection" shows a spinning `Loader2` and is disabled while testing. A typed key is tested first, else the saved one.
+- The choice field is labelled "Environment", with "Sandbox" and "Production". A sandbox warning starts "Sandbox:".
 
 ### Client pay page (redirect provider)
 

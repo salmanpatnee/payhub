@@ -141,11 +141,12 @@ Stored in `docs/specs/NNNN-title/` (one folder per feature: `index.md`, `rationa
 - [merchant-research](.claude/skills/merchant-research/): project skill, researches a new payment merchant from its name and docs links, writes plain findings to `docs/research/<merchant>.md`, and checks for a merchant MCP server or skill
 - Sentry (`.agents/skills/sentry-*`): `getsentry/sentry-for-ai`; the ones this stack uses are `sentry-php-sdk`, `sentry-browser-sdk` and `sentry-fix-issues`
 - Stripe (`.claude/skills/stripe-best-practices/`, `stripe-projects/`, `upgrade-stripe/`): from docs.stripe.com, Stripe API choices, keys and version upgrades
-- MCP servers: Whop Docs (`https://docs.whop.com/mcp`, recommended) · Whop (`https://mcp.whop.com/mcp`, recommended; acts on live account data through a browser sign in)
+- MCP servers: Whop Docs (`https://docs.whop.com/mcp`, recommended) · Whop (`https://mcp.whop.com/mcp`, recommended; acts on live account data through a browser sign in) · Herd (`herd mcp`, in `.mcp.json`)
 - Declined: `whopio/skills@whop-webhooks`, `whopio/whop-payments-network-skill`
 
 ## Context files
 
+- [ui-registry.md](ui-registry.md) (UI patterns already in use; read it before building a component)
 - [docs/integrations/worldpay-testing.md](docs/integrations/worldpay-testing.md) (Worldpay Try test cards, 3DS rule, expected PayHub behaviour)
 - [docs/research/](docs/research/) (merchant research notes, one file per merchant such as Kurv, NMI, Whop and Dodo; read the matching file before touching that provider)
 - [docs/deployment-cicd.md](docs/deployment-cicd.md) (automatic deploys: server list, add a server, checks, fixes)
