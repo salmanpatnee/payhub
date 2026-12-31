@@ -1,6 +1,6 @@
 # Ziina research
 
-Researched 2026-12-28. Sources: https://ziina.com/ , https://docs.ziina.com/getting-started , https://docs.ziina.com/developers/custom-integration , https://docs.ziina.com/api-reference/introduction.md , https://docs.ziina.com/llms.txt , https://docs.ziina.com/llms-full.txt , https://docs.ziina.com/api-reference/payment-intent/create.md , https://docs.ziina.com/api-reference/payment-intent/get.md , https://docs.ziina.com/api-reference/payment-intent/index.md , https://docs.ziina.com/api-reference/webhook/index.md , https://docs.ziina.com/api-reference/webhook/create.md , https://docs.ziina.com/developers/embedded-checkout , https://docs.ziina.com/supported-currencies.md , https://docs.ziina.com/test-cards.md , https://docs.ziina.com/developers/oauth-2.0.md , web search, https://github.com/api-evangelist/ziina (all read via WebFetch; browser tool not used, no pages returned 403).
+Researched 2026-12-28. Sources: https://ziina.com/ , https://docs.ziina.com/getting-started , https://docs.ziina.com/developers/custom-integration , https://docs.ziina.com/api-reference/introduction.md , https://docs.ziina.com/llms.txt , https://docs.ziina.com/llms-full.txt , https://docs.ziina.com/api-reference/payment-intent/create.md , https://docs.ziina.com/api-reference/payment-intent/get.md , https://docs.ziina.com/api-reference/payment-intent/index.md , https://docs.ziina.com/api-reference/webhook/index.md , https://docs.ziina.com/api-reference/webhook/create.md , https://docs.ziina.com/developers/embedded-checkout , https://docs.ziina.com/supported-currencies.md , https://docs.ziina.com/test-cards.md , https://docs.ziina.com/developers/oauth-2.0.md , web search, https://github.com/api-evangelist/ziina (all read via WebFetch; browser tool not used, no pages returned 403). Test payments were run with our key on 2026-12-31 (see Real tests).
 
 ## Verdict
 
@@ -60,7 +60,23 @@ Not redirect-only. The payment intent response carries both `redirect_url` and `
 
 ## Real tests
 
-Not tested — no access token available. Would need a token from `ziina.com/business/connect` (never store it in notes/tickets) to try: create a test payment intent, hit `redirect_url`, pay with a test card, confirm the webhook fires and `GET /payment_intent/{id}` agrees.
+Run 2026-12-31 with our key (account "prismconsultant"), always with `test: true`, on Ziina's hosted page.
+
+| Check | Result |
+|---|---|
+| Create and look up (USD, GBP, AED) | Works. 201 on create, 200 on lookup |
+| `test` flag | **Not returned** by create or lookup. The pay page showed no test notice. We must save it ourselves |
+| `settled` | Same currency as the payment in test mode, **not AED** as the docs suggest. Live not checked |
+| `fee_amount`, `card_details`, `latest_error` | Not present in the replies seen |
+| Pay with `4242...` (USD) | `completed` |
+| Pay with `4000 0000 0000 0002` (GBP, entered as a new card) | `completed`, so it is **not** a decline card |
+| Return URL | Sent to `success_url` exactly as given, nothing added |
+| Lookup of `success_url`, `cancel_url` | Returned by lookup when set |
+| Expiry | After `expiry` passes the status is `canceled` |
+| Minimum | USD 0.50 refused (`TRANSFER_UNDER_MINIMUM`, at least 0.55 USD). GBP 0.50 accepted at create |
+| Saved card | The page remembered the last card in the same browser |
+
+Still not tested: the webhook body and signature (needs a public URL), a decline, retry after `failed`, tips or VAT, live mode.
 
 ## Merchant side
 

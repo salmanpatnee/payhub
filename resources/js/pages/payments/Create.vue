@@ -23,7 +23,7 @@ import { handleClientInput, handleClientPaste } from '@/lib/parseClientPaste';
 import { payLink, type PayLinkSource } from '@/lib/payLink';
 
 type BrandOption = { id: number; name: string };
-type AccountOption = { id: number; account_name?: string; provider: string; currency?: string; supports_pkr?: boolean };
+type AccountOption = { id: number; account_name?: string; provider: string; currency?: string; supports_pkr?: boolean; is_test_mode?: boolean };
 type RmOption = { id: number; name: string };
 type AgentCurrencyOption = { currency: string; enabled: boolean; reason: string | null };
 
@@ -81,7 +81,7 @@ function onClientInput(event: Event) {
     void nextTick(() => handleClientInput(event, props.countries, applyPasted));
 }
 
-const providerLabel: Record<string, string> = { stripe: 'Stripe', revolut: 'Revolut', square: 'Square', viva: 'Viva', clover: 'Clover', mpgs: 'MPGS', authorizenet: 'Authorize.net', whop: 'Whop', kurv: 'Kurv', nmi: 'NMI', worldpay: 'Worldpay', dodo: 'Dodo', paddle: 'Paddle' };
+const providerLabel: Record<string, string> = { stripe: 'Stripe', revolut: 'Revolut', square: 'Square', viva: 'Viva', clover: 'Clover', mpgs: 'MPGS', authorizenet: 'Authorize.net', whop: 'Whop', kurv: 'Kurv', nmi: 'NMI', worldpay: 'Worldpay', dodo: 'Dodo', paddle: 'Paddle', ziina: 'Ziina' };
 const currencySymbol: Record<string, string> = { usd: '$', gbp: '£', pkr: 'Rs' };
 
 // The account selector encodes "provider:id" since ids collide across providers.
@@ -306,6 +306,7 @@ function submit() {
                                     </SelectContent>
                                 </Select>
                                 <InputError class="mt-1" :message="form.errors.account_id" />
+                                <p v-if="selectedAccount?.is_test_mode" class="text-xs font-medium text-amber-600 dark:text-amber-400">This Ziina account is in test mode. A test card marks the payment as paid without taking money.</p>
                             </div>
 
                             <!-- Amount -->

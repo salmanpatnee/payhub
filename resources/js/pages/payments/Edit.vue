@@ -21,7 +21,7 @@ import type { ParsedClient } from '@/lib/parseClientPaste';
 import { handleClientInput, handleClientPaste } from '@/lib/parseClientPaste';
 
 type BrandOption = { id: number; name: string };
-type AccountOption = { id: number; account_name?: string; provider: string; currency?: string; supports_pkr?: boolean };
+type AccountOption = { id: number; account_name?: string; provider: string; currency?: string; supports_pkr?: boolean; is_test_mode?: boolean };
 type RmOption = { id: number; name: string };
 type AgentCurrencyOption = { currency: string; enabled: boolean; reason: string | null };
 type PaymentData = {
@@ -93,11 +93,12 @@ function onClientInput(event: Event) {
     void nextTick(() => handleClientInput(event, props.countries, applyPasted));
 }
 
-const providerLabel: Record<string, string> = { stripe: 'Stripe', revolut: 'Revolut', square: 'Square', viva: 'Viva', clover: 'Clover', mpgs: 'MPGS', authorizenet: 'Authorize.net', whop: 'Whop', kurv: 'Kurv', nmi: 'NMI', worldpay: 'Worldpay', dodo: 'Dodo', paddle: 'Paddle' };
+const providerLabel: Record<string, string> = { stripe: 'Stripe', revolut: 'Revolut', square: 'Square', viva: 'Viva', clover: 'Clover', mpgs: 'MPGS', authorizenet: 'Authorize.net', whop: 'Whop', kurv: 'Kurv', nmi: 'NMI', worldpay: 'Worldpay', dodo: 'Dodo', paddle: 'Paddle', ziina: 'Ziina' };
 
 // The account selector encodes "provider:id" since ids collide across providers.
 const accountValue = ref(`${props.payment.provider}:${props.payment.account_id}`);
 const isCurrencyLocked = computed(() => props.accounts.find(a => `${a.provider}:${a.id}` === accountValue.value)?.currency != null);
+const isTestAccount = computed(() => props.accounts.find(a => `${a.provider}:${a.id}` === accountValue.value)?.is_test_mode === true);
 watch(accountValue, (val) => {
     const [provider, id] = val.split(':');
     form.provider = provider ?? '';
@@ -187,6 +188,7 @@ function submit() {
                             </SelectContent>
                         </Select>
                         <InputError class="mt-1" :message="form.errors.account_id" />
+                        <p v-if="isTestAccount" class="text-xs font-medium text-amber-600 dark:text-amber-400">This Ziina account is in test mode. A test card marks the payment as paid without taking money.</p>
                     </div>
 
                     <!-- Relationship Manager -->

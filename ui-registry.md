@@ -31,3 +31,65 @@ Last updated: 2026-12-29
 - Link icons are `size-3.5` with `aria-hidden="true"`.
 - Use theme tokens only (`primary`, `ring`, `muted`), no hex values.
 - The shared `Card` is `rounded-xl` with `shadow-sm` and `bg-card`. This tile is flatter. Use `Card` for content panels and this pattern for choices.
+
+### Admin list table (provider accounts)
+
+File: `resources/js/pages/admin/ziina-accounts/Index.vue`
+Last updated: 2026-12-31
+
+| Property         | Class |
+| ---------------- | ----- |
+| Page             | `space-y-6 p-6`, title `text-2xl font-semibold tracking-tight` with the add button opposite |
+| Background       | `bg-card` wrapper, header row `bg-[#F7F5F2]` |
+| Border           | `border border-border/70` wrapper, `border-b border-border/50` rows, `last:border-0` |
+| Border radius    | `rounded-xl` with `overflow-hidden` |
+| Text, header     | `text-[11px] font-semibold tracking-widest text-muted-foreground uppercase` |
+| Text, primary    | `text-sm`, name `font-medium` |
+| Text, secondary  | `text-muted-foreground`, codes `font-mono text-xs` |
+| Spacing          | `px-5 py-3.5` cells, `gap-1` between actions, `px-5 py-16` empty row |
+| Hover state      | `hover:bg-muted/40` on rows |
+| Shadow           | `shadow-sm` |
+| Accent usage     | active `text-green-600`, inactive `text-red-500`, test mode `text-amber-600`, remove icons `text-destructive` |
+
+**Pattern notes:**
+- Row actions are `Button variant="ghost" size="icon"` with `size-4` icons and an `aria-label` naming the row.
+- Activate and deactivate ask in a `Dialog`. Delete uses `ConfirmDeleteDialog`.
+
+### Admin form card (add and edit account)
+
+File: `resources/js/pages/admin/ziina-accounts/Create.vue`, `Edit.vue`
+Last updated: 2026-12-31
+
+| Property         | Class |
+| ---------------- | ----- |
+| Page             | `p-6`, back button above with `mb-6` (`variant="ghost" size="sm"`, `-ml-2`) |
+| Container        | shared `Card` with its header, content and footer |
+| Fields           | `space-y-4` form, each field `grid gap-2` (label, input, help, `InputError`) |
+| Text, help       | `text-xs text-muted-foreground` |
+| Native select    | `h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs` |
+| Masked saved key | `h-9 rounded-md border border-input bg-muted/30 px-3 font-mono text-muted-foreground` |
+| Warning text     | `text-amber-600 dark:text-amber-400` |
+| Footer           | `flex justify-end`, submit button with a `mr-1 size-4` icon |
+
+**Pattern notes:**
+- A saved secret is never sent to the page. Show dots and an empty password input to replace it.
+
+### Client pay page (redirect provider)
+
+File: `resources/js/pages/ClientPayment/PayZiina.vue`
+Last updated: 2026-12-31
+
+| Property         | Class |
+| ---------------- | ----- |
+| Frame            | `PaymentLayout` with `wide`, content `space-y-6` |
+| Heading          | `text-2xl font-bold tracking-tight text-slate-900` |
+| Text, secondary  | `text-sm text-slate-500 leading-relaxed` |
+| Amount box       | `rounded-lg border border-slate-200 px-4 py-3`, amount `text-lg font-semibold` |
+| Pay button       | `w-full bg-[var(--btn-color)] font-semibold`, color from `var(--guest-button, ...)`, text `var(--guest-button-text, #fff)` |
+| Consent          | `border-t border-slate-100 pt-5`, `text-[11px] text-slate-400`, checkbox `size-3.5` |
+| Messages         | `Alert`, `variant="destructive"` for a failed try |
+| Timed out state  | centered `py-12`, `Button variant="outline"` "Check again" |
+
+**Pattern notes:**
+- Pay pages never style for one theme. The layout and the guest button variables do that.
+- Client messages are fixed text. "Check again" must run the check again, not only reload the page.

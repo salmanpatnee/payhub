@@ -252,7 +252,7 @@ it('is off until the switch is on for history too, and the audit holds an email 
         ->and(json_encode($captured))->not->toContain('a@example.com');
 });
 
-it('builds attempts for every one of the thirteen providers with only fixed fields', function (string $provider, callable $seed) {
+it('builds attempts for every one of the fourteen providers with only fixed fields', function (string $provider, callable $seed) {
     $payment = paidBy('p@example.com', '2026-10-26 03:00:00', ['provider' => $provider]);
     $seed($payment);
 
@@ -281,6 +281,7 @@ it('builds attempts for every one of the thirteen providers with only fixed fiel
         'clover' => ['clover', $shared('failed')],
         'dodo' => ['dodo', $shared('pending')],
         'paddle' => ['paddle', $shared('failed')],
+        'ziina' => ['ziina', $shared('failed')],
         'mpgs' => ['mpgs', fn (Payment $p) => \App\Models\MpgsChargeAttempt::factory()->create(['payment_id' => $p->id, 'status' => 'declined', 'decline_reason' => 'SECRET-GATEWAY-TEXT'])],
         'authorizenet' => ['authorizenet', fn (Payment $p) => \App\Models\AuthorizenetChargeAttempt::factory()->create(['payment_id' => $p->id, 'status' => 'declined', 'reason' => 'SECRET-GATEWAY-TEXT', 'avs_result' => 'N'])],
         'nmi' => ['nmi', fn (Payment $p) => \App\Models\NmiChargeAttempt::factory()->create(['payment_id' => $p->id, 'status' => '3ds_failed', 'reason' => 'SECRET-GATEWAY-TEXT'])],

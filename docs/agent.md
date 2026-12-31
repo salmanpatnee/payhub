@@ -269,6 +269,19 @@ Ninth provider (`payments.provider = kurv`). Spec: `docs/specs/0010-kurv-provide
 
 ---
 
+## Ziina: Redirect Provider (spec 0024)
+
+USD and GBP only. The client pays on Ziina's page; the browser and webhook are never trusted.
+
+- **Status**: only `ZiinaChargeResolver` writes it, after `GET /payment_intent/{id}` returns `completed` with the same amount and currency. It only ever sets `completed`.
+- **Links**: every intent is a row in `ziina_intents`. While any is not closed (`canceled`, or ignored, duplicate or not payable), amount, currency, account, brand and deletion are locked.
+- **Triggers**: signed webhook (`webhook/ziina/{ziinaAccount}`, `X-Hmac-Signature`), pay page poll, and `ziina:sweep-stale-payments` every 10 minutes (needs the scheduler cron).
+- **Webhook setup**: `php artisan ziina:register-webhook {account?} --url=https://your-domain`. It replaces the account's only webhook address. A new API key clears the secret, so run it again.
+- **Test mode** is a switch on the account. A test payment shows a test badge and is never sent to the sales portal.
+- The API key can send money out, so `ZiinaClient` has no transfer or refund method.
+- **A failed link**: it stays open until it expires. If a lookup still says `failed` 5 minutes later, PayHub marks it `expired_failed`, which is closed: a new link can be made and the payment can be changed again.
+- **Not proven yet**: the real webhook body, whether a `failed` link can still be paid (check before live), the GBP minimum, and a decline card.
+
 ## Card attempt lock (MPGS + Authorize.net)
 
 After 3 failed card attempts (`CARD_LOCK_MAX_ATTEMPTS`) the pay page is paused for 60 minutes (`CARD_LOCK_MINUTES`), so repeated declines do not hurt the merchant's health. Other providers are not affected.

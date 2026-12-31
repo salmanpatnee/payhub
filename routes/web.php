@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AuthorizenetAccountController;
 use App\Http\Controllers\Admin\CloverAccountController;
 use App\Http\Controllers\Admin\KurvAccountController;
+use App\Http\Controllers\Admin\ZiinaAccountController;
 use App\Http\Controllers\Admin\MpgsAccountController;
 use App\Http\Controllers\Admin\NmiAccountController;
 use App\Http\Controllers\Admin\RelationshipManagerController;
@@ -24,6 +25,8 @@ use App\Http\Controllers\ClientPaymentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KurvPaymentController;
 use App\Http\Controllers\KurvWebhookController;
+use App\Http\Controllers\ZiinaPaymentController;
+use App\Http\Controllers\ZiinaWebhookController;
 use App\Http\Controllers\WorldpayPaymentController;
 use App\Http\Controllers\WorldpayWebhookController;
 use App\Http\Controllers\MpgsPaymentController;
@@ -309,6 +312,19 @@ Route::middleware(['auth', 'verified', 'role:admin'])
             [KurvAccountController::class, 'testStoredConnection']
         )->name('kurv-accounts.test-stored-connection');
 
+        Route::resource('ziina-accounts', ZiinaAccountController::class)
+            ->except(['show']);
+
+        Route::patch(
+            'ziina-accounts/{ziina_account}/deactivate',
+            [ZiinaAccountController::class, 'deactivate']
+        )->name('ziina-accounts.deactivate');
+
+        Route::patch(
+            'ziina-accounts/{ziina_account}/activate',
+            [ZiinaAccountController::class, 'activate']
+        )->name('ziina-accounts.activate');
+
         Route::resource('worldpay-accounts', WorldpayAccountController::class)
             ->except(['show']);
 
@@ -559,6 +575,14 @@ Route::get('/pay/{payment}/kurv/status', [KurvPaymentController::class, 'status'
     ->name('pay.kurv.status')
     ->middleware('throttle:60,1');
 
+// Ziina redirect pay thread (spec 0024), public (scoped by the payment UUID).
+Route::post('/pay/{payment}/ziina/checkout', [ZiinaPaymentController::class, 'checkout'])
+    ->name('pay.ziina.checkout')
+    ->middleware('throttle:ziina-checkout');
+Route::get('/pay/{payment}/ziina/status', [ZiinaPaymentController::class, 'status'])
+    ->name('pay.ziina.status')
+    ->middleware('throttle:ziina-status');
+
 // Dodo hosted checkout pay thread (spec 0017), public (scoped by the payment UUID). The limiter keys use the
 // raw route string because throttle runs before route model binding. Status also reads a soft deleted payment.
 Route::post('/pay/{payment}/dodo/checkout', [DodoPaymentController::class, 'checkout'])
@@ -650,6 +674,10 @@ Route::get('/.well-known/apple-developer-merchantid-domain-association', AppleDo
 // binding, so an unknown id still answers 200). Token and limits are checked in the controller.
 Route::post('/webhook/kurv/{kurvAccount}', [KurvWebhookController::class, 'handle'])
     ->name('webhook.kurv');
+
+// Ziina's signed webhook (spec 0024, AC-7). It only triggers a lookup.
+Route::post('/webhook/ziina/{ziinaAccount}', [ZiinaWebhookController::class, 'handle'])
+    ->name('webhook.ziina');
 
 // {vivaAccount} resolves by integer id (implicit model binding).
 // GET: Viva's one-time verification handshake, sent before any signed POSTs.

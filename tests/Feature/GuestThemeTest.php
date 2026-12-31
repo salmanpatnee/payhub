@@ -196,7 +196,7 @@ it('loads the pay page of each provider in each theme without the app name', fun
 })->with([
     'stripe' => null, 'revolut' => 'revolut', 'square' => 'square', 'viva' => 'viva', 'clover' => 'clover', 'mpgs' => 'mpgs',
     'authorizenet' => 'authorizenet', 'whop' => 'whop', 'kurv' => 'kurv', 'nmi' => 'nmi', 'worldpay' => 'worldpay',
-    'dodo' => 'dodo', 'paddle' => 'paddle',
+    'dodo' => 'dodo', 'paddle' => 'paddle', 'ziina' => 'ziina',
 ]);
 
 it('hides the app name and icon in the browser tab on every page', function () {

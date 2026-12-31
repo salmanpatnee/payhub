@@ -26,6 +26,7 @@ use App\Models\StripeAccount;
 use App\Models\User;
 use App\Models\VivaAccount;
 use App\Models\WhopAccount;
+use App\Models\ZiinaAccount;
 use App\Services\CardLock\CardLockGuard;
 use App\Services\Dodo\DodoSessionGuard;
 use App\Services\Paddle\PaddleTransactionCanceller;
@@ -66,6 +67,7 @@ class PaymentController extends Controller
                 'currency' => $p->currency,
                 'brand_name' => $p->brand->name,
                 'provider' => $p->provider->value,
+                'is_test' => $p->currentZiinaIntent()?->is_test ?? false,
                 'country_name' => Countries::name($p->country),
                 'relationship_manager_name' => $p->relationshipManager?->name,
                 'status' => $p->status,
@@ -101,7 +103,7 @@ class PaymentController extends Controller
     {
         $canViewAll = $user->hasRole('admin') || $user->hasRole('account');
 
-        $query = Payment::with(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'nmiAccount', 'worldpayAccount', 'dodoAccount', 'paddleAccount', 'user', 'relationshipManager'])
+        $query = Payment::with(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'nmiAccount', 'worldpayAccount', 'dodoAccount', 'paddleAccount', 'ziinaAccount', 'ziinaIntents', 'user', 'relationshipManager'])
             ->orderByDesc('created_at');
 
         if (! $canViewAll) {
@@ -130,7 +132,9 @@ class PaymentController extends Controller
                     ->orWhere('client_email', 'LIKE', "%{$v}%")
                     ->orWhere('uuid', 'LIKE', strtolower($v).'%')
                     // Paddle transaction id (spec 0019, AC-4): exact match, so an operator can paste it from Paddle.
-                    ->orWhere('paddle_transaction_id', trim($v));
+                    ->orWhere('paddle_transaction_id', trim($v))
+                    // Ziina intent id (spec 0024): exact match on any link made for the payment.
+                    ->orWhereHas('ziinaIntents', fn ($intent) => $intent->where('intent_id', trim($v)));
 
                 $refSearch = trim($v);
                 // Strip account prefix (e.g. "SPER-001254" → "001254")
@@ -363,7 +367,10 @@ class PaymentController extends Controller
         $paddle = PaddleAccount::where('is_active', true)->orderBy('account_name')->get(['id', 'account_name'])
             ->map(fn (PaddleAccount $a) => ['id' => $a->id, 'account_name' => $a->account_name, 'provider' => 'paddle']);
 
-        return $stripe->concat($revolut)->concat($square)->concat($viva)->concat($clover)->concat($mpgs)->concat($authorizenet)->concat($whop)->concat($kurv)->concat($nmi)->concat($worldpay)->concat($dodo)->concat($paddle)->values();
+        $ziina = ZiinaAccount::where('is_active', true)->orderBy('account_name')->get(['id', 'account_name', 'is_test_mode'])
+            ->map(fn (ZiinaAccount $a) => ['id' => $a->id, 'account_name' => $a->account_name, 'provider' => 'ziina', 'is_test_mode' => $a->is_test_mode]);
+
+        return $stripe->concat($revolut)->concat($square)->concat($viva)->concat($clover)->concat($mpgs)->concat($authorizenet)->concat($whop)->concat($kurv)->concat($nmi)->concat($worldpay)->concat($dodo)->concat($paddle)->concat($ziina)->values();
     }
 
     /**
@@ -379,7 +386,7 @@ class PaymentController extends Controller
      * whichever branch happens to be last — see CLAUDE.md's warning about the
      * two Square CSV export bugs caused by exactly this pattern.
      *
-     * @return array{provider: string, stripe_account_id: ?int, revolut_account_id: ?int, square_account_id: ?int, viva_account_id: ?int, clover_account_id: ?int, mpgs_account_id: ?int, authorizenet_account_id: ?int, whop_account_id: ?int, kurv_account_id: ?int, nmi_account_id: ?int, worldpay_account_id: ?int, dodo_account_id: ?int, paddle_account_id: ?int}|null
+     * @return array{provider: string, stripe_account_id: ?int, revolut_account_id: ?int, square_account_id: ?int, viva_account_id: ?int, clover_account_id: ?int, mpgs_account_id: ?int, authorizenet_account_id: ?int, whop_account_id: ?int, kurv_account_id: ?int, nmi_account_id: ?int, worldpay_account_id: ?int, dodo_account_id: ?int, paddle_account_id: ?int, ziina_account_id: ?int}|null
      */
     private function agentAccountData(User $user, string $currency): ?array
     {
@@ -412,6 +419,7 @@ class PaymentController extends Controller
             'worldpay_account_id' => $provider === 'worldpay' ? $account->account_id : null,
             'dodo_account_id' => $provider === 'dodo' ? $account->account_id : null,
             'paddle_account_id' => $provider === 'paddle' ? $account->account_id : null,
+            'ziina_account_id' => $provider === 'ziina' ? $account->account_id : null,
         ];
     }
 
@@ -480,7 +488,7 @@ class PaymentController extends Controller
                 'uuid' => $payment->uuid,
                 'brand_id' => $payment->brand_id,
                 'provider' => $payment->provider->value,
-                'account_id' => $payment->stripe_account_id ?? $payment->revolut_account_id ?? $payment->square_account_id ?? $payment->viva_account_id ?? $payment->clover_account_id ?? $payment->mpgs_account_id ?? $payment->authorizenet_account_id ?? $payment->whop_account_id ?? $payment->kurv_account_id ?? $payment->nmi_account_id ?? $payment->worldpay_account_id ?? $payment->dodo_account_id ?? $payment->paddle_account_id,
+                'account_id' => $payment->stripe_account_id ?? $payment->revolut_account_id ?? $payment->square_account_id ?? $payment->viva_account_id ?? $payment->clover_account_id ?? $payment->mpgs_account_id ?? $payment->authorizenet_account_id ?? $payment->whop_account_id ?? $payment->kurv_account_id ?? $payment->nmi_account_id ?? $payment->worldpay_account_id ?? $payment->dodo_account_id ?? $payment->paddle_account_id ?? $payment->ziina_account_id,
                 'relationship_manager_id' => $payment->relationship_manager_id,
                 'currency' => $payment->currency,
                 // Cents → decimal string for the amount input.
@@ -518,7 +526,34 @@ class PaymentController extends Controller
         // ever cleared, never set — see clearStaleProviderTransactionIds().
         $data = [...$data, ...$this->clearStaleProviderTransactionIds($payment, $data), ...$this->clearClosedKurvLink($payment, $data)];
 
-        $payment->update($data);
+        // Ziina (spec 0024, AC-10): the check and the save run under the checkout lock, so a link cannot be made in between.
+        if ($payment->provider === PaymentProvider::Ziina) {
+            $lock = Cache::lock('ziina:checkout:'.$payment->id, (int) config('services.ziina.lock_seconds', 60));
+
+            if (! $lock->get()) {
+                Inertia::flash('toast', ['type' => 'error', 'message' => 'This payment is being prepared for checkout. Try again in a moment.']);
+
+                return redirect()->back();
+            }
+
+            try {
+                $payment->refresh();
+                $locked = ['amount', 'currency', 'brand_id', 'ziina_account_id'];
+
+                if ($payment->hasOpenZiinaLink() && collect($locked)->contains(fn (string $key) => array_key_exists($key, $data) && $data[$key] != $payment->{$key})) {
+                    Inertia::flash('toast', ['type' => 'error', 'message' => 'This payment has an open Ziina link, so the amount, currency, account and brand cannot change.']);
+
+                    return redirect()->back();
+                }
+
+                Gate::authorize('update', $payment);
+                $payment->update($data);
+            } finally {
+                $lock->release();
+            }
+        } else {
+            $payment->update($data);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Payment updated.']);
 
@@ -564,6 +599,8 @@ class PaymentController extends Controller
             'dodo_account_id' => ['dodo_session_id', 'dodo_checkout_url', 'dodo_session_expires_at', 'dodo_payment_id'],
             // Paddle's transaction id belongs to the account that made it.
             'paddle_account_id' => ['paddle_transaction_id'],
+            // The paying intent belongs to the account that made it.
+            'ziina_account_id' => ['ziina_intent_id'],
         ];
 
         $cleared = [];
@@ -693,6 +730,33 @@ class PaymentController extends Controller
             return redirect()->route('payments.index');
         }
 
+        // Ziina (spec 0024, AC-10): a link that is not closed may still be paid. Checked under the checkout lock.
+        if ($payment->provider === PaymentProvider::Ziina) {
+            $lock = Cache::lock('ziina:checkout:'.$payment->id, (int) config('services.ziina.lock_seconds', 60));
+
+            if (! $lock->get()) {
+                Inertia::flash('toast', ['type' => 'error', 'message' => 'This payment is being prepared for checkout. Try again in a moment.']);
+
+                return redirect()->back();
+            }
+
+            try {
+                if ($payment->refresh()->hasOpenZiinaLink()) {
+                    Inertia::flash('toast', ['type' => 'error', 'message' => 'This payment has a Ziina link that may still be paid and cannot be deleted.']);
+
+                    return redirect()->back();
+                }
+
+                $payment->delete();
+            } finally {
+                $lock->release();
+            }
+
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Payment deleted.']);
+
+            return redirect()->route('payments.index');
+        }
+
         // A payment NMI may already have charged cannot be removed (spec 0012, AC-13).
         if ($payment->provider === PaymentProvider::Nmi && $payment->nmi_first_attempt_at !== null) {
             Inertia::flash('toast', ['type' => 'error', 'message' => 'This payment has been tried at NMI and cannot be deleted.']);
@@ -735,7 +799,7 @@ class PaymentController extends Controller
     public function show(Payment $payment): Response
     {
         Gate::authorize('view', $payment);
-        $payment->loadMissing(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'nmiAccount', 'worldpayAccount', 'dodoAccount', 'paddleAccount', 'relationshipManager']);
+        $payment->loadMissing(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'nmiAccount', 'worldpayAccount', 'dodoAccount', 'paddleAccount', 'ziinaAccount', 'ziinaIntents', 'relationshipManager']);
 
         $user = auth()->user();
         $canViewStripeAccount = $user->hasRole('admin') || $user->hasRole('account');
@@ -782,7 +846,9 @@ class PaymentController extends Controller
                     PaymentProvider::Worldpay => $payment->worldpay_payment_id ?? $payment->worldpayPages()->orderByDesc('sequence')->value('transaction_reference'),
                     PaymentProvider::Dodo => $payment->dodo_payment_id ?? $payment->dodo_session_id,
                     PaymentProvider::Paddle => $payment->paddle_transaction_id,
+                    PaymentProvider::Ziina => $payment->currentZiinaIntent()?->intent_id,
                 },
+                'is_test' => $payment->currentZiinaIntent()?->is_test ?? false,
                 'paid_at' => $payment->paid_at?->toISOString(),
                 'expires_at' => $payment->expires_at?->toISOString(),
                 'proof_url' => $payment->proof_path ? route('payments.proof', $payment->uuid, false) : null,

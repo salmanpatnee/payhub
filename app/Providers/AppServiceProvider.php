@@ -139,6 +139,17 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Ziina (spec 0024): same limits as Kurv for Pay now, and the status poll runs every 3 seconds.
+        RateLimiter::for('ziina-checkout', function (Request $request): array {
+            $tooMany = fn () => response()->json(['message' => 'Too many attempts. Please try again later.'], 429);
+
+            return [
+                Limit::perHour(10)->by('ziina-payment:'.($request->route('payment') ?? $request->ip()))->response($tooMany),
+                Limit::perHour(30)->by('ziina-ip:'.$request->ip())->response($tooMany),
+            ];
+        });
+        RateLimiter::for('ziina-status', fn (Request $request) => Limit::perMinute(60)->by('ziina-status:'.$request->ip()));
+
         // Worldpay (spec 0014, AC-7): 10 checkout calls per payment and 30 per IP per hour. Reuse calls count.
         RateLimiter::for('worldpay-checkout', function (Request $request): array {
             $tooMany = fn () => response()->json(['message' => 'Too many attempts. Please try again later.'], 429);

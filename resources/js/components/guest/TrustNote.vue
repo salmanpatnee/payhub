@@ -26,6 +26,7 @@ const NAMES: Record<GuestProvider, string> = {
     worldpay: 'Worldpay',
     dodo: 'Dodo Payments',
     paddle: 'Paddle',
+    ziina: 'Ziina',
 }
 
 // Stripe, Square and Clover have their own mark; Revolut and Viva share a landmark, the rest a card.

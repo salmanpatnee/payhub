@@ -30,6 +30,7 @@ export type GuestProvider =
     | 'worldpay'
     | 'dodo'
     | 'paddle'
+    | 'ziina'
 
 /** What PaymentLayout hands to the active theme's PayTheme.vue. */
 export type PayThemeProps = {

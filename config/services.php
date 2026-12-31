@@ -191,6 +191,21 @@ return [
         'timeout' => 30,
     ],
 
+    'ziina' => [
+        // Constants, not secrets. The API key lives encrypted per account on ziina_accounts (spec 0024).
+        'host' => 'https://api-v2.ziina.com/api',
+        'timeout' => 15,
+        'link_minutes' => 60,
+        'min_reuse_minutes' => 5,
+        // A `failed` link closes when a lookup still says `failed` this long after it expired.
+        'failed_close_minutes' => 5,
+        'lock_seconds' => 60,
+        'poll_lookup_seconds' => 5,
+        'sweep_hours' => 72,
+        // Smallest amount Ziina takes, in minor units. The GBP value is not confirmed yet.
+        'minimums' => ['usd' => 55, 'gbp' => 50],
+    ],
+
     'kurv' => [
         // Constants, not secrets. The API key lives encrypted per account on kurv_accounts (spec 0010).
         'hosts' => [

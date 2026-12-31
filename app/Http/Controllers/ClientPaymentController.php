@@ -46,7 +46,7 @@ class ClientPaymentController extends Controller
         $payment->loadMissing('brand');
 
         // Whop, Kurv, NMI, Worldpay, Dodo and Paddle: a webhook or lookup that lands before the client returns sends them to Success, ahead of the guard below.
-        if (in_array($payment->provider, [PaymentProvider::Whop, PaymentProvider::Kurv, PaymentProvider::Nmi, PaymentProvider::Worldpay, PaymentProvider::Dodo, PaymentProvider::Paddle], true) && $payment->status === 'completed') {
+        if (in_array($payment->provider, [PaymentProvider::Whop, PaymentProvider::Kurv, PaymentProvider::Nmi, PaymentProvider::Worldpay, PaymentProvider::Dodo, PaymentProvider::Paddle, PaymentProvider::Ziina], true) && $payment->status === 'completed') {
             return redirect()->route('pay.success', $payment);
         }
 
@@ -79,6 +79,7 @@ class ClientPaymentController extends Controller
             PaymentProvider::Worldpay => $this->showWorldpay($request, $payment),
             PaymentProvider::Dodo => $this->showDodo($request, $payment),
             PaymentProvider::Paddle => $this->showPaddle($payment),
+            PaymentProvider::Ziina => $this->showZiina($request, $payment),
             default => $this->showStripe($payment),
         };
     }
@@ -296,6 +297,34 @@ class ClientPaymentController extends Controller
             'hasLink' => $payment->kurv_request_id !== null,
             // Display only: Kurv appends other query values, which are ignored. Never changes status.
             'returnStatus' => $request->query('kurv_return') === '1' ? 'returned' : null,
+        ]);
+    }
+
+    /**
+     * Ziina redirect (spec 0024). The API key and the link are NOT in these props: the browser only gets the link
+     * from ZiinaPaymentController::checkout() after consent and a click on Pay now. The return word is display only.
+     */
+    private function showZiina(Request $request, Payment $payment): Response
+    {
+        $payment->loadMissing('ziinaAccount');
+
+        if ($payment->ziinaAccount === null || ! $payment->ziinaAccount->is_active) {
+            return Inertia::render('ClientPayment/Unavailable', [
+                'status' => $payment->status,
+                'payment' => $this->paymentProps($payment),
+                'brand' => $this->brandProps($payment->brand),
+                'provider' => $payment->provider->value,
+            ]);
+        }
+
+        $returned = $request->query('ziina_return');
+
+        return Inertia::render('ClientPayment/PayZiina', [
+            'payment' => $this->paymentProps($payment),
+            'brand' => $this->brandProps($payment->brand),
+            'policies' => $this->policyProps(),
+            'hasConsent' => $payment->consents()->exists(),
+            'returnStatus' => in_array($returned, ['success', 'cancel', 'failure'], true) ? $returned : null,
         ]);
     }
 
@@ -1169,7 +1198,7 @@ class ClientPaymentController extends Controller
         // The status === 'cancelled' guard below still applies regardless, and
         // the authoritative status write remains webhook-only either way.
 
-        $payment->loadMissing(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'dodoAccount', 'paddleAccount']);
+        $payment->loadMissing(['brand', 'stripeAccount', 'revolutAccount', 'squareAccount', 'vivaAccount', 'cloverAccount', 'mpgsAccount', 'authorizenetAccount', 'whopAccount', 'kurvAccount', 'dodoAccount', 'paddleAccount', 'ziinaAccount']);
 
         // CR-02 fix: block cancelled payments from showing success via crafted URLs.
         // failed is intentionally excluded: after a retry Stripe redirects before the webhook fires,

@@ -23,6 +23,7 @@ use App\Models\VivaAccount;
 use App\Models\DodoAccount;
 use App\Models\PaddleAccount;
 use App\Models\WhopAccount;
+use App\Models\ZiinaAccount;
 use App\Support\CurrencySupportResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -149,6 +150,7 @@ class UserController extends Controller
             'worldpay' => WorldpayAccount::pluck('account_name', 'id')->all(),
             'dodo' => DodoAccount::pluck('account_name', 'id')->all(),
             'paddle' => PaddleAccount::pluck('account_name', 'id')->all(),
+            'ziina' => ZiinaAccount::pluck('account_name', 'id')->all(),
         ];
     }
 
@@ -199,7 +201,10 @@ class UserController extends Controller
         $paddle = PaddleAccount::where('is_active', true)->orderBy('account_name')->get(['id', 'account_name'])
             ->map(fn (PaddleAccount $a) => ['id' => $a->id, 'account_name' => $a->account_name, 'provider' => 'paddle', 'currency' => null]);
 
-        return $stripe->concat($revolut)->concat($square)->concat($viva)->concat($clover)->concat($mpgs)->concat($authorizenet)->concat($whop)->concat($kurv)->concat($nmi)->concat($worldpay)->concat($dodo)->concat($paddle)->values();
+        $ziina = ZiinaAccount::where('is_active', true)->orderBy('account_name')->get(['id', 'account_name'])
+            ->map(fn (ZiinaAccount $a) => ['id' => $a->id, 'account_name' => $a->account_name, 'provider' => 'ziina', 'currency' => null]);
+
+        return $stripe->concat($revolut)->concat($square)->concat($viva)->concat($clover)->concat($mpgs)->concat($authorizenet)->concat($whop)->concat($kurv)->concat($nmi)->concat($worldpay)->concat($dodo)->concat($paddle)->concat($ziina)->values();
     }
 
     /**

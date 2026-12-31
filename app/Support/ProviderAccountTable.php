@@ -19,6 +19,7 @@ class ProviderAccountTable
             'worldpay' => 'worldpay_accounts',
             'dodo' => 'dodo_accounts',
             'paddle' => 'paddle_accounts',
+            'ziina' => 'ziina_accounts',
             default => 'stripe_accounts',
         };
     }

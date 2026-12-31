@@ -52,6 +52,10 @@ class PortalCompletedDelivery
                 $query->whereNull('portal_next_attempt_at')->orWhere('portal_next_attempt_at', '<=', now());
             })
             ->whereRaw('COALESCE(paid_at, updated_at) >= ?', [$start->format('Y-m-d H:i:s')])
+            // A payment completed by a Ziina test link is never sent to the portal (spec 0024, AC-11).
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('ziina_intents')
+                ->whereColumn('ziina_intents.intent_id', 'payments.ziina_intent_id')
+                ->where('ziina_intents.is_test', true))
             ->orderBy('id')
             ->limit((int) config('portal.batch', 50))
             ->get();

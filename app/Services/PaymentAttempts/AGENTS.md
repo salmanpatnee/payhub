@@ -2,7 +2,7 @@
 
 ## Overview
 
-One shared table, `payment_attempts`, holds a row for each verified provider outcome (succeeded, failed, cancelled) for Stripe, Revolut, Square, Viva, Whop, Clover, Dodo and Paddle. Admins see it on the payment page (`attemptLog` prop, `PaymentAttemptLog.vue`). MPGS, Authorize.net, NMI, Kurv and Worldpay keep their own older attempt tables and are not part of this. Spec: `docs/specs/0016-unified-payment-attempt-log/`.
+One shared table, `payment_attempts`, holds a row for each verified provider outcome (succeeded, failed, cancelled) for Stripe, Revolut, Square, Viva, Whop, Clover, Dodo, Paddle and Ziina. Admins see it on the payment page (`attemptLog` prop, `PaymentAttemptLog.vue`). MPGS, Authorize.net, NMI, Kurv and Worldpay keep their own older attempt tables and are not part of this. Spec: `docs/specs/0016-unified-payment-attempt-log/`.
 
 ## Key files
 
@@ -29,6 +29,7 @@ One shared table, `payment_attempts`, holds a row for each verified provider out
 - Dodo's row is written by `HandleDodoWebhookJob` after the signature check and before the "already completed" guard. A webhook for a soft deleted payment is still logged, through the `allow_trashed` context flag on `record()`.
 - Paddle's row is written by `HandlePaddleWebhookJob` (`PaddleAttemptExtractor`) after the dedupe transaction commits, for paid, failed, canceled, adjustment and completed events, including late ones for a completed or deleted payment (`allow_trashed`). The error code is the newest payment attempt's.
 - Clover has no webhook: its row is written from `CloverChargeResolver`, the one place every Clover status is written.
+- Ziina's rows are written by `ZiinaChargeResolver` after a lookup, for paid, refused, failed, cancelled and expired links, including those of a soft deleted payment (`allow_trashed`).
 - The five older providers are untouched on purpose. Do not move them into this table without a new spec.
 
 ## Related specs

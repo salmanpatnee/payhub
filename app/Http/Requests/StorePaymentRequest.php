@@ -46,7 +46,7 @@ class StorePaymentRequest extends FormRequest
             // Non-agents pick the account explicitly, which implies the provider.
             // Agents are routed server-side by currency (see agentAccountData()) so
             // neither field is required from them.
-            'provider' => [Rule::requiredIf(! $isAgent), 'nullable', 'string', 'in:stripe,revolut,square,viva,clover,mpgs,authorizenet,whop,kurv,nmi,worldpay,dodo,paddle'],
+            'provider' => [Rule::requiredIf(! $isAgent), 'nullable', 'string', 'in:stripe,revolut,square,viva,clover,mpgs,authorizenet,whop,kurv,nmi,worldpay,dodo,paddle,ziina'],
             'account_id' => [
                 Rule::requiredIf(! $isAgent),
                 'nullable',
@@ -78,7 +78,7 @@ class StorePaymentRequest extends FormRequest
                         return;
                     }
 
-                    if ($value === SupportedCurrency::PKR->value && ! in_array($provider, ['kurv', 'worldpay'], true)) {
+                    if ($value === SupportedCurrency::PKR->value && ! in_array($provider, ['kurv', 'worldpay', 'ziina'], true)) {
                         $fail('PKR is only supported on MPGS accounts that accept PKR.');
 
                         return;
@@ -88,6 +88,7 @@ class StorePaymentRequest extends FormRequest
                         'viva' => 'Viva payments must be in GBP.',
                         'clover' => 'This Clover account only accepts USD payments.',
                         'kurv' => 'This Kurv account only accepts USD payments.',
+                        'ziina' => 'This Ziina account only accepts USD and GBP payments.',
                         'worldpay' => 'This Worldpay account only accepts GBP payments.',
                         'authorizenet' => "This Authorize.net account only accepts {$accountCurrency} payments.",
                         'nmi' => 'This NMI account only accepts '.strtoupper((string) $accountCurrency).' payments.',
@@ -97,7 +98,7 @@ class StorePaymentRequest extends FormRequest
             ],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:999999.99',
                 function (string $attribute, mixed $value, \Closure $fail): void {
-                    $message = $this->dodoLimitFailure($value) ?? $this->paddleLimitFailure($value);
+                    $message = $this->dodoLimitFailure($value) ?? $this->paddleLimitFailure($value) ?? $this->ziinaLimitFailure($value);
 
                     if ($message !== null) {
                         $fail($message);
@@ -172,6 +173,7 @@ class StorePaymentRequest extends FormRequest
         $data['worldpay_account_id'] = $provider === 'worldpay' ? $accountId : null;
         $data['dodo_account_id'] = $provider === 'dodo' ? $accountId : null;
         $data['paddle_account_id'] = $provider === 'paddle' ? $accountId : null;
+        $data['ziina_account_id'] = $provider === 'ziina' ? $accountId : null;
 
         return $data;
     }
