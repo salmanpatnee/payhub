@@ -51,6 +51,7 @@ const FIXED = {
     declined: 'Your card was declined. Please try a different card.',
     check_details: 'Please check your card details and try again.',
     error: 'Your payment could not be processed. Please try again or use a different card.',
+    unavailable: 'Something went wrong. Please try again later.',
 } as const
 
 // Drop a field's own error as soon as the customer edits it, so a stale message never sits under new input.
@@ -136,6 +137,13 @@ async function submit(): Promise<void> {
         // Too many failed cards: the server paused this payment. Reload so the page shows the paused notice.
         if (response.status === 423) {
             window.location.reload()
+
+            return
+        }
+
+        // The payment account is switched off: nothing was sent to the gateway.
+        if (response.status === 503) {
+            message.value = FIXED.unavailable
 
             return
         }
