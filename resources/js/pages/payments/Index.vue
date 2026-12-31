@@ -39,6 +39,7 @@ type PaymentRow = {
     currency: string;
     brand_name: string;
     provider: string;
+    is_test: boolean;
     country_name: string | null;
     relationship_manager_name: string | null;
     status: string;
@@ -507,7 +508,7 @@ async function copyLink(payment: PayLinkSource): Promise<void> {
                                 </div>
                                 <div v-if="canViewStripeAccount" class="min-w-0">
                                     <dt class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Provider</dt>
-                                    <dd class="text-[13px]"><PaymentProviderBadge :provider="payment.provider" show-name /></dd>
+                                    <dd class="text-[13px]"><PaymentProviderBadge :provider="payment.provider" show-name /><span v-if="payment.is_test" class="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:bg-amber-950 dark:text-amber-300">Test</span></dd>
                                 </div>
                                 <div v-else aria-hidden="true"></div>
                                 <div class="min-w-0">
@@ -623,6 +624,7 @@ async function copyLink(payment: PayLinkSource): Promise<void> {
                             <td v-if="canViewStripeAccount && visibleColumns.provider" class="hidden px-5 py-3.5 lg:table-cell">
                                 <div class="flex justify-center">
                                     <PaymentProviderBadge :provider="payment.provider" show-name />
+                                    <span v-if="payment.is_test" class="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:bg-amber-950 dark:text-amber-300">Test</span>
                                 </div>
                             </td>
                             <td v-if="visibleColumns.country_name" class="hidden px-5 py-3.5 xl:table-cell">{{ payment.country_name ?? '—' }}</td>

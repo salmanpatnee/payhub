@@ -1,7 +1,7 @@
 # 0024. Ziina payment provider
 
 **Date**: 2026-12-31
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
@@ -18,7 +18,7 @@ Ziina becomes the fourteenth provider. The client pays on Ziina's own page (a re
 - **AC-1**: An admin can create, edit, activate and deactivate a Ziina account (name, prefix, API key, test mode switch). The key is encrypted, never shown again and not mass assignable. It cannot be changed while the account has a link that is not closed or is under 72 hours old. Non admins get 403.
 - **AC-2**: A payment can use a Ziina account only in USD or GBP. Any other currency is rejected with `This Ziina account only accepts USD and GBP payments.`
 - **AC-3**: Pay now (after consent) creates a Ziina payment intent from the amount and currency on the PayHub record, with tips off, expiry 1 hour ahead and message `{brand name} #000123`, then sends the client to Ziina's page.
-- **AC-4**: While the latest link is still payable, Pay now reuses it. Two clicks at once create one intent. A new one is made only after Ziina reports the old one `canceled` (a `failed` link counts as still payable until staging proves otherwise). If PayHub cannot tell, it creates nothing and shows a fixed retry message.
+- **AC-4**: While the latest link is still payable, Pay now reuses it. Two clicks at once create one intent. A new one is made only after the old one is closed: Ziina reports it `canceled`, or it is still `failed` when asked after it expired (until then a `failed` link counts as payable). If PayHub cannot tell, it creates nothing and shows a fixed retry message.
 - **AC-5**: A payment becomes `completed` only when a lookup of one of its saved intents returns `completed` with the same amount and currency. The notification is sent once.
 - **AC-6**: A completed intent with a different amount or currency leaves the payment `pending`, goes to Sentry and shows in the admin attempt log.
 - **AC-7**: The webhook is accepted only with a valid `X-Hmac-Signature` for that account's secret. It only triggers a lookup. A repeated message changes nothing.
@@ -87,7 +87,7 @@ No processed events table: the completing write is a guarded update (only from `
 
 **State transitions**:
 - Payment: `pending` to `completed` only. This provider never sets `failed`.
-- Intent `last_status`: `requires_payment_instrument`, `requires_user_action`, `pending` (all live), then `completed`, `failed` or `canceled`.
+- Intent `last_status`: `requires_payment_instrument`, `requires_user_action`, `pending` (all live), then `completed`, `failed` or `canceled`. PayHub adds `expired_failed`: a lookup made at least `services.ziina.failed_close_minutes` (5) after `expires_at` still said `failed`. A failed lookup never sets it.
 
 **API surface**:
 
@@ -123,13 +123,13 @@ Calls to Ziina (host from `config('services.ziina.host')`, `https://api-v2.ziina
 | Register command | webhook url and secret | `--url` plus the webhook route for the account; secret is `Str::random(64)` |
 
 **Behaviour rules**:
-- **Closed intent**: Ziina reports `canceled`, or `resolution` is `test_ignored`, `duplicate` or `not_payable`. `failed` is not closed.
+- **Closed intent**: Ziina reports `canceled`, `last_status` is `expired_failed`, or `resolution` is `test_ignored`, `duplicate` or `not_payable`. A `failed` link that has not expired is not closed.
 - **Locks**: `ziina:checkout:{payment}` for checkout, edit and delete; `ziina:resolve:{payment}` inside the resolver. Always taken in that order. Edit and delete refresh the payment inside the lock. A trigger that finds the resolve lock busy sets a recheck flag, as Kurv does.
 - **Checkout**: look up the latest intent first. `completed`: run the resolver, create nothing. `pending`: refuse as in progress. `canceled`: create a new one. `failed` or another live status: reuse the link if `is_test` equals the account's mode and at least 5 minutes remain, else refuse until it is `canceled`. Lookup error: refuse. An inactive account refuses checkout but lookups continue.
 - **Resolver**: uses the intent's own account and loads the payment with trashed rows. A deleted or cancelled payment, or one moved to another provider or account: `not_payable`, attempt row, Sentry. Amount or currency differs: `mismatch`, one Sentry alert when first set, no more sweeping; the client sees "We are checking your payment" and staff settle it by hand in Ziina. A second completed intent on a completed payment: `duplicate`, Sentry warning (possible double charge). A test intent on a real mode account: `test_ignored`, attempt row, Sentry warning.
-- **What gets looked up**: every intent without a `resolution` that is not `canceled` (so `failed` ones too). The webhook always looks up the intent it names, whatever its stored status.
-- **Sweep**: those intents, for up to 72 hours after they were created. An unclosed intent older than that is still looked up once a day.
-- **Poll**: every 3 seconds for 2 minutes, lookups at most once every 5 seconds per payment. State: `completed` when the payment is completed; `unavailable` for an inactive account or a deleted or cancelled payment; `retry` when the latest intent is `canceled`, or `failed` and still reusable; else `waiting`. With `ziina_return=failure` or `cancel` the page shows "Your payment did not go through. You can try again."
+- **What gets looked up**: every intent without a `resolution` that is not `canceled` (so `failed` and `expired_failed` ones too). The webhook always looks up the intent it names, whatever its stored status.
+- **Sweep**: those intents, for up to 72 hours after they were created. An unclosed intent older than that is still looked up once a day. An `expired_failed` intent is not, and does not hold the API key after 72 hours.
+- **Poll**: every 3 seconds for 2 minutes, lookups at most once every 5 seconds per payment. State: `completed` when the payment is completed; `unavailable` for an inactive account or a deleted or cancelled payment; `retry` when the latest intent is `canceled` or `expired_failed`, or `failed` and still reusable; else `waiting`. With `ziina_return=failure` or `cancel` the page shows "Your payment did not go through. You can try again."
 - **Webhook**: the lookup runs after the response is sent (production has a sync queue). An unknown intent id, or one belonging to another account: 200 and a log line.
 - **Minimum**: `services.ziina.minimums` (`usd` 55, `gbp` 50; the GBP value is unconfirmed), enforced in the store and update requests like the Dodo and Paddle limits.
 - **Currency message**: add `ziina` to the PKR rejection list in both payment requests so AC-2's message shows.

@@ -67,7 +67,7 @@ class PaymentsExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMap
             number_format($payment->amount / 100, 2, '.', ''),
             strtoupper($payment->currency),
             $payment->brand?->name,
-            $payment->provider->label(),
+            $payment->provider->label().($payment->currentZiinaIntent()?->is_test ? ' (test)' : ''),
             $payment->providerAccountName(),
             Countries::name($payment->country),
             match ($payment->provider) {
@@ -83,6 +83,7 @@ class PaymentsExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMap
                 PaymentProvider::Nmi => $payment->nmi_transaction_id ?? $payment->nmi_order_id,
                 PaymentProvider::Dodo => $payment->dodo_payment_id ?? $payment->dodo_session_id,
                 PaymentProvider::Paddle => $payment->paddle_transaction_id,
+                PaymentProvider::Ziina => $payment->currentZiinaIntent()?->intent_id,
                 PaymentProvider::Worldpay => $payment->worldpay_payment_id ?? $payment->worldpayPages()->orderByDesc('sequence')->value('transaction_reference'),
             },
             $payment->relationshipManager?->name,

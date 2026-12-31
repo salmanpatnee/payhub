@@ -38,6 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'webhook/authorizenet/*',
             'webhook/whop/*',
             'webhook/kurv/*',
+            'webhook/ziina/*',
             'webhook/nmi/*',
             'webhook/worldpay/*',
             'webhook/dodo/*',

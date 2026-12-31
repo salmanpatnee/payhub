@@ -44,6 +44,7 @@ const mainNavItems = computed((): NavItem[] => [
                 { title: 'Authorize.net',     href: '/admin/authorizenet-accounts', icon: CreditCard },
                 { title: 'Whop Accounts',     href: '/admin/whop-accounts',         icon: CreditCard },
                 { title: 'Kurv Accounts',     href: '/admin/kurv-accounts',         icon: CreditCard },
+                { title: 'Ziina Accounts',    href: '/admin/ziina-accounts',        icon: CreditCard },
                 { title: 'NMI Accounts',      href: '/admin/nmi-accounts',          icon: CreditCard },
                 { title: 'Worldpay Accounts', href: '/admin/worldpay-accounts',     icon: CreditCard },
                 { title: 'Dodo Accounts',     href: '/admin/dodo-accounts',         icon: CreditCard },

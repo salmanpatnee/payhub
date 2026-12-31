@@ -36,6 +36,8 @@ type PaymentDetail = {
     relationship_manager_name: string | null;
     created_at: string;
     provider_reference: string | null;
+    /** Ziina only: paid, or about to be paid, through a test link. */
+    is_test: boolean;
     paid_at: string | null;
     expires_at: string | null;
     /** Admin only: when the card attempt lock ends, or null when not locked. */
@@ -237,6 +239,7 @@ const providerReferenceLabels: Record<string, string> = {
     worldpay: 'Worldpay Payment ID',
     dodo: 'Dodo Payment ID',
     paddle: 'Paddle Transaction ID',
+    ziina: 'Ziina Payment ID',
 };
 
 // Unknown providers fall back to Stripe's label, as the old inline ternary did.
@@ -497,6 +500,7 @@ const labelClass = 'text-[11px] font-semibold uppercase tracking-widest text-mut
                         <div class="min-w-0">
                             <p :class="labelClass">Processed through</p>
                             <p class="truncate font-semibold">{{ providerName }} · {{ payment.account_name ?? '—' }}</p>
+                            <span v-if="payment.is_test" class="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:bg-amber-950 dark:text-amber-300">Test payment</span>
                         </div>
                     </div>
                     <div
@@ -534,6 +538,7 @@ const labelClass = 'text-[11px] font-semibold uppercase tracking-widest text-mut
                         <div class="min-w-0">
                             <p class="font-semibold">{{ providerName }}</p>
                             <p class="truncate text-sm text-muted-foreground">{{ payment.account_name ?? '—' }}</p>
+                            <span v-if="payment.is_test" class="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:bg-amber-950 dark:text-amber-300">Test payment</span>
                         </div>
                     </div>
                     <div

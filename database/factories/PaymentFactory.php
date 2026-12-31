@@ -6,6 +6,7 @@ use App\Models\AuthorizenetAccount;
 use App\Models\Brand;
 use App\Models\CloverAccount;
 use App\Models\KurvAccount;
+use App\Models\ZiinaAccount;
 use App\Models\MpgsAccount;
 use App\Models\NmiAccount;
 use App\Models\WorldpayAccount;
@@ -173,6 +174,17 @@ class PaymentFactory extends Factory
             'stripe_account_id' => null,
             'client_email' => 'client@example.com',
             'paddle_account_id' => PaddleAccount::factory(),
+        ]);
+    }
+
+    /** Ziina payment: nulls the Stripe account and attaches a Ziina account. */
+    public function ziina(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'provider' => 'ziina',
+            'currency' => 'usd',
+            'stripe_account_id' => null,
+            'ziina_account_id' => ZiinaAccount::factory(),
         ]);
     }
 

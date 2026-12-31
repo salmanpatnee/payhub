@@ -5,6 +5,7 @@ use App\Models\CloverChargeAttempt;
 use App\Services\Authorizenet\AuthorizenetStalePaymentSweep;
 use App\Services\CentralBrands\SyncBrandsFromCentral;
 use App\Services\Kurv\KurvStalePaymentSweep;
+use App\Services\Ziina\ZiinaStalePaymentSweep;
 use App\Services\Mpgs\MpgsStaleAttemptSweep;
 use App\Services\Nmi\NmiStalePaymentSweep;
 use App\Services\Square\SquareStalePaymentSweep;
@@ -50,6 +51,10 @@ Schedule::call(new NmiStalePaymentSweep)
 // to 72 hours old. Read only, never creates a Kurv request, works with the sync queue.
 Schedule::call(new KurvStalePaymentSweep)
     ->name('kurv:sweep-stale-payments')->everyTenMinutes()->withoutOverlapping();
+
+// Backstop for Ziina payments (spec 0024, AC-8): asks Ziina about every open link. Read only, sync queue safe.
+Schedule::call(new ZiinaStalePaymentSweep)
+    ->name('ziina:sweep-stale-payments')->everyTenMinutes()->withoutOverlapping();
 
 // Backstop for Square payments: a synchronous CreatePayment call that failed with a network
 // error, timeout or 5xx (not a clean decline) leaves no trace to correlate payment.updated

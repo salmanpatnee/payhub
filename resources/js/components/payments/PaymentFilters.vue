@@ -119,6 +119,7 @@ const labelClass = 'text-[11px] font-semibold uppercase tracking-widest text-mut
                 <SelectItem value="authorizenet">Authorize.net</SelectItem>
                 <SelectItem value="whop">Whop</SelectItem>
                 <SelectItem value="kurv">Kurv</SelectItem>
+                <SelectItem value="ziina">Ziina</SelectItem>
                 <SelectItem value="nmi">NMI</SelectItem>
                 <SelectItem value="worldpay">Worldpay</SelectItem>
                 <SelectItem value="dodo">Dodo</SelectItem>

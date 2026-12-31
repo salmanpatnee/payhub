@@ -41,6 +41,23 @@ trait ResolvesWhopPayment
         return $this->resolvesToProvider('paddle');
     }
 
+    /** Ziina's smallest amount per currency (spec 0024, AC-15), else null. */
+    private function ziinaLimitFailure(mixed $amount): ?string
+    {
+        if (! $this->resolvesToProvider('ziina') || ! is_numeric($amount)) {
+            return null;
+        }
+
+        $currency = strtolower((string) $this->input('currency'));
+        $minimum = config("services.ziina.minimums.{$currency}");
+
+        if ($minimum === null || (int) round(((float) $amount) * 100) >= $minimum) {
+            return null;
+        }
+
+        return 'A Ziina payment must be at least '.($currency === 'gbp' ? '£' : '$').number_format($minimum / 100, 2).'.';
+    }
+
     /**
      * Paddle's amount limits (spec 0019, AC-3): the sandbox minimum per currency and PayHub's own maximum.
      * Returns a plain message when the request must be refused, else null.

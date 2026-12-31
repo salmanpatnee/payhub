@@ -20,6 +20,7 @@ class CentralAttemptRegistry
             PaymentProvider::Clover,
             PaymentProvider::Dodo,
             PaymentProvider::Paddle => app(SharedLogMapper::class),
+            PaymentProvider::Ziina => app(SharedLogMapper::class),
             PaymentProvider::Mpgs => app(MpgsMapper::class),
             PaymentProvider::Authorizenet => app(AuthorizenetMapper::class),
             PaymentProvider::Nmi => app(NmiMapper::class),

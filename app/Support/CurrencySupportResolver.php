@@ -30,6 +30,7 @@ class CurrencySupportResolver
             'clover', 'kurv' => $currency === SupportedCurrency::USD->value,
             'worldpay' => $currency === SupportedCurrency::GBP->value,
             'mpgs' => $currency === SupportedCurrency::USD->value,
+            'ziina' => in_array($currency, [SupportedCurrency::USD->value, SupportedCurrency::GBP->value], true),
             'authorizenet', 'square', 'nmi' => $accountCurrency === null || $accountCurrency === $currency,
             default => true,
         };

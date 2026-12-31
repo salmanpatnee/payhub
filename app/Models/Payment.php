@@ -17,7 +17,7 @@ class Payment extends Model
 
     protected $fillable = [
         'uuid', 'short_code', 'reference_code', 'provider', 'brand_id',
-        'stripe_account_id', 'revolut_account_id', 'square_account_id', 'viva_account_id', 'clover_account_id', 'mpgs_account_id', 'authorizenet_account_id', 'whop_account_id', 'kurv_account_id', 'nmi_account_id', 'worldpay_account_id', 'dodo_account_id', 'paddle_account_id',
+        'stripe_account_id', 'revolut_account_id', 'square_account_id', 'viva_account_id', 'clover_account_id', 'mpgs_account_id', 'authorizenet_account_id', 'whop_account_id', 'kurv_account_id', 'nmi_account_id', 'worldpay_account_id', 'dodo_account_id', 'paddle_account_id', 'ziina_account_id', 'ziina_intent_id',
         'user_id', 'relationship_manager_id',
         'amount', 'currency', 'status',
         'client_email', 'client_name',
@@ -183,6 +183,35 @@ class Payment extends Model
         return $this->belongsTo(WhopAccount::class);
     }
 
+    public function ziinaAccount(): BelongsTo
+    {
+        return $this->belongsTo(ZiinaAccount::class);
+    }
+
+    /** Every Ziina link made for this payment (spec 0024). */
+    public function ziinaIntents(): HasMany
+    {
+        return $this->hasMany(ZiinaIntent::class);
+    }
+
+    /** The intent that paid, else the latest one: what the badge, the reference and the portal read. */
+    public function currentZiinaIntent(): ?ZiinaIntent
+    {
+        if ($this->provider !== PaymentProvider::Ziina) {
+            return null;
+        }
+
+        return $this->ziina_intent_id !== null
+            ? $this->ziinaIntents->firstWhere('intent_id', $this->ziina_intent_id)
+            : $this->ziinaIntents->sortByDesc('id')->first();
+    }
+
+    /** True while a link may still be paid, so amount, currency, account, brand and deletion are locked (spec 0024, AC-10). */
+    public function hasOpenZiinaLink(): bool
+    {
+        return $this->provider === PaymentProvider::Ziina && $this->ziinaIntents()->notClosed()->exists();
+    }
+
     public function kurvAccount(): BelongsTo
     {
         return $this->belongsTo(KurvAccount::class);
@@ -283,6 +312,7 @@ class Payment extends Model
             PaymentProvider::Worldpay => $this->worldpayAccount?->prefix,
             PaymentProvider::Dodo => $this->dodoAccount?->prefix,
             PaymentProvider::Paddle => $this->paddleAccount?->prefix,
+            PaymentProvider::Ziina => $this->ziinaAccount?->prefix,
         };
         $number = str_pad((string) ($this->reference_code ?? 0), 6, '0', STR_PAD_LEFT);
 
@@ -325,6 +355,7 @@ class Payment extends Model
             PaymentProvider::Worldpay => $this->worldpayAccount?->account_name,
             PaymentProvider::Dodo => $this->dodoAccount?->account_name,
             PaymentProvider::Paddle => $this->paddleAccount?->account_name,
+            PaymentProvider::Ziina => $this->ziinaAccount?->account_name,
         };
     }
 

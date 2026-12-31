@@ -19,7 +19,7 @@ class CentralCustomerHistory
         'stripeAccount:id,prefix', 'revolutAccount:id,prefix', 'squareAccount:id,prefix', 'vivaAccount:id,prefix',
         'cloverAccount:id,prefix', 'mpgsAccount:id,prefix', 'authorizenetAccount:id,prefix', 'whopAccount:id,prefix',
         'kurvAccount:id,prefix', 'nmiAccount:id,prefix', 'worldpayAccount:id,prefix', 'dodoAccount:id,prefix',
-        'paddleAccount:id,prefix',
+        'paddleAccount:id,prefix', 'ziinaAccount:id,prefix',
     ];
 
     public function __construct(
