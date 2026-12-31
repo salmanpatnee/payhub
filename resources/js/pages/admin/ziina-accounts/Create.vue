@@ -134,17 +134,17 @@ function submit() {
                     </div>
 
                     <div class="grid gap-2">
-                        <Label for="is_test_mode">Mode</Label>
+                        <Label for="is_test_mode">Environment</Label>
                         <select
                             id="is_test_mode"
                             v-model="form.is_test_mode"
                             class="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
                         >
-                            <option :value="true">Test (no real money)</option>
-                            <option :value="false">Real payments</option>
+                            <option :value="true">Sandbox</option>
+                            <option :value="false">Production</option>
                         </select>
                         <p v-if="form.is_test_mode" class="text-xs font-medium text-amber-600 dark:text-amber-400">
-                            Test mode: a test card marks a payment as paid in PayHub without taking any money.
+                            Sandbox: a test card marks a payment as paid in PayHub without taking any money.
                         </p>
                         <InputError :message="form.errors.is_test_mode" />
                     </div>
