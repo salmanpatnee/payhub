@@ -61,6 +61,18 @@ class ZiinaClient
         return $reply;
     }
 
+    /**
+     * Read only key check: looks up a payment that cannot exist. 200 when Ziina accepted the key and found
+     * nothing, else Ziina's HTTP status. `GET /account` is not used: it takes OAuth tokens only, not API keys.
+     * Throws ConnectionException.
+     */
+    public function ping(): int
+    {
+        $response = $this->request()->get('/payment_intent/00000000-0000-0000-0000-000000000000');
+
+        return $response->json('code') === 'PAYMENT_INTENT_NOT_FOUND' ? 200 : $response->status();
+    }
+
     /** Replaces the account's only webhook address. True when Ziina accepted it. */
     public function registerWebhook(string $url, string $secret): bool
     {

@@ -483,3 +483,22 @@ it('saves an account without showing or losing the key', function () {
         ->assertSessionHasNoErrors();
     expect($account->fresh()->api_key)->toBe('ziina_placeholder_for_dev_only');
 });
+
+// ---- Test connection ----
+
+it('tests the saved key with a payment lookup that finds nothing', function (int $status, array $body, bool $ok) {
+    // Ziina answers an API key on /account with 401 (OAuth only), so the check must not use it.
+    Http::fake(['*/account' => Http::response([], 401), '*/payment_intent/*' => Http::response($body, $status)]);
+    $admin = tap(User::factory()->create())->assignRole('admin');
+    $account = ZiinaAccount::factory()->create();
+
+    $response = $this->actingAs($admin)->post("/admin/ziina-accounts/{$account->id}/test-connection");
+
+    $ok ? $response->assertSessionHasNoErrors() : $response->assertSessionHasErrors('ziina_api');
+    Http::assertSent(fn ($request) => $request->method() === 'GET' && $request->hasHeader('Authorization', 'Bearer ziina_placeholder_for_dev_only'));
+})->with([
+    'good key' => [400, ['code' => 'PAYMENT_INTENT_NOT_FOUND'], true],
+    'bad key' => [401, ['message' => 'Unauthorized'], false],
+    'other 400' => [400, ['code' => 'SOMETHING_ELSE'], false],
+    'Ziina down' => [500, [], false],
+]);
