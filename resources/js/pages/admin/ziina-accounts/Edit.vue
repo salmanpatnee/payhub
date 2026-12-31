@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     Check,
+    CheckCircle2,
+    Loader2,
+    XCircle,
+    Zap,
 } from 'lucide-vue-next';
+import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import {
     Card,
     CardContent,
-    CardDescription,
     CardFooter,
     CardHeader,
     CardTitle,
@@ -21,8 +25,6 @@ type ZiinaAccountProp = {
     id: number;
     account_name: string;
     is_test_mode: boolean;
-    has_webhook: boolean;
-    has_api_key: boolean;
     is_active: boolean;
     prefix: string | null;
 };
@@ -46,6 +48,32 @@ const form = useForm({
     prefix: props.ziinaAccount.prefix ?? '',
 });
 
+const testStatus = ref<'idle' | 'testing' | 'ok' | 'fail'>('idle');
+const testMessage = ref('');
+
+function testConnection() {
+    testStatus.value = 'testing';
+    testMessage.value = '';
+    const url = form.api_key
+        ? '/admin/ziina-accounts/test-connection'
+        : `/admin/ziina-accounts/${props.ziinaAccount.id}/test-connection`;
+    const data = form.api_key ? { api_key: form.api_key } : {};
+    router.post(url, data, {
+        preserveState: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            testStatus.value = 'ok';
+            testMessage.value = 'Connected successfully.';
+        },
+        onError: (errors) => {
+            const e = errors as Record<string, string>;
+            testStatus.value = 'fail';
+            testMessage.value =
+                e.ziina_api ?? e.api_key ?? 'Connection test failed.';
+        },
+    });
+}
+
 function submit() {
     form.post(`/admin/ziina-accounts/${props.ziinaAccount.id}`);
 }
@@ -67,15 +95,8 @@ function submit() {
         <Card>
             <CardHeader>
                 <CardTitle>Edit Ziina account</CardTitle>
-                <CardDescription>
-                    The current API key is not shown. A new key means the webhook
-                    must be registered again.
-                </CardDescription>
             </CardHeader>
             <CardContent>
-                <p v-if="!ziinaAccount.has_webhook" class="mb-4 text-sm text-amber-600 dark:text-amber-400">
-                    No webhook registered. Run php artisan ziina:register-webhook {{ ziinaAccount.id }} --url=https://your-domain
-                </p>
                 <form
                     id="edit-account-form"
                     class="space-y-4"
@@ -120,17 +141,17 @@ function submit() {
                     </div>
 
                     <div class="grid gap-2">
-                        <Label for="is_test_mode">Mode</Label>
+                        <Label for="is_test_mode">Environment</Label>
                         <select
                             id="is_test_mode"
                             v-model="form.is_test_mode"
                             class="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
                         >
-                            <option :value="true">Test (no real money)</option>
-                            <option :value="false">Real payments</option>
+                            <option :value="true">Sandbox</option>
+                            <option :value="false">Production</option>
                         </select>
                         <p v-if="form.is_test_mode" class="text-xs font-medium text-amber-600 dark:text-amber-400">
-                            Test mode: a test card marks a payment as paid in PayHub without taking any money.
+                            Sandbox: a test card marks a payment as paid in PayHub without taking any money.
                         </p>
                         <InputError :message="form.errors.is_test_mode" />
                     </div>
@@ -155,9 +176,51 @@ function submit() {
                         </p>
                         <InputError :message="form.errors.api_key" />
                     </div>
+                    <div
+                        v-if="testStatus !== 'idle'"
+                        class="flex items-center gap-2 rounded-md px-3 py-2 text-sm"
+                        :class="
+                            testStatus === 'ok'
+                                ? 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-400'
+                                : testStatus === 'fail'
+                                  ? 'bg-destructive/10 text-destructive'
+                                  : 'text-muted-foreground'
+                        "
+                    >
+                        <Loader2
+                            v-if="testStatus === 'testing'"
+                            class="size-4 animate-spin"
+                        />
+                        <CheckCircle2
+                            v-else-if="testStatus === 'ok'"
+                            class="size-4"
+                        />
+                        <XCircle
+                            v-else-if="testStatus === 'fail'"
+                            class="size-4"
+                        />
+                        {{
+                            testStatus === 'testing'
+                                ? 'Testing connection…'
+                                : testMessage
+                        }}
+                    </div>
                 </form>
             </CardContent>
-            <CardFooter class="flex justify-end">
+            <CardFooter class="flex justify-between">
+                <Button
+                    type="button"
+                    variant="outline"
+                    :disabled="testStatus === 'testing'"
+                    @click="testConnection"
+                >
+                    <Loader2
+                        v-if="testStatus === 'testing'"
+                        class="mr-1 size-4 animate-spin"
+                    />
+                    <Zap v-else class="mr-1 size-4" />
+                    Test connection
+                </Button>
                 <Button
                     type="submit"
                     form="edit-account-form"

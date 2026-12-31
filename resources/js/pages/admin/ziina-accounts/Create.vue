@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     Plus,
+    CheckCircle2,
+    Loader2,
+    XCircle,
+    Zap,
 } from 'lucide-vue-next';
+import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,6 +37,30 @@ const form = useForm({
     api_key: '',
     prefix: '',
 });
+
+const testStatus = ref<'idle' | 'testing' | 'ok' | 'fail'>('idle');
+const testMessage = ref('');
+
+function testConnection() {
+    testStatus.value = 'testing';
+    testMessage.value = '';
+    const url = '/admin/ziina-accounts/test-connection';
+    const data = { api_key: form.api_key };
+    router.post(url, data, {
+        preserveState: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            testStatus.value = 'ok';
+            testMessage.value = 'Connected successfully.';
+        },
+        onError: (errors) => {
+            const e = errors as Record<string, string>;
+            testStatus.value = 'fail';
+            testMessage.value =
+                e.ziina_api ?? e.api_key ?? 'Connection test failed.';
+        },
+    });
+}
 
 function submit() {
     form.post('/admin/ziina-accounts');
@@ -135,9 +164,51 @@ function submit() {
                         </p>
                         <InputError :message="form.errors.api_key" />
                     </div>
+                    <div
+                        v-if="testStatus !== 'idle'"
+                        class="flex items-center gap-2 rounded-md px-3 py-2 text-sm"
+                        :class="
+                            testStatus === 'ok'
+                                ? 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-400'
+                                : testStatus === 'fail'
+                                  ? 'bg-destructive/10 text-destructive'
+                                  : 'text-muted-foreground'
+                        "
+                    >
+                        <Loader2
+                            v-if="testStatus === 'testing'"
+                            class="size-4 animate-spin"
+                        />
+                        <CheckCircle2
+                            v-else-if="testStatus === 'ok'"
+                            class="size-4"
+                        />
+                        <XCircle
+                            v-else-if="testStatus === 'fail'"
+                            class="size-4"
+                        />
+                        {{
+                            testStatus === 'testing'
+                                ? 'Testing connection…'
+                                : testMessage
+                        }}
+                    </div>
                 </form>
             </CardContent>
-            <CardFooter class="flex justify-end">
+            <CardFooter class="flex justify-between">
+                <Button
+                    type="button"
+                    variant="outline"
+                    :disabled="testStatus === 'testing'"
+                    @click="testConnection"
+                >
+                    <Loader2
+                        v-if="testStatus === 'testing'"
+                        class="mr-1 size-4 animate-spin"
+                    />
+                    <Zap v-else class="mr-1 size-4" />
+                    Test connection
+                </Button>
                 <Button
                     type="submit"
                     form="create-account-form"

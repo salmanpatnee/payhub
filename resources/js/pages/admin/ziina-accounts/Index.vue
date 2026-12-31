@@ -25,8 +25,6 @@ type ZiinaAccountRow = {
     id: number;
     account_name: string;
     prefix: string | null;
-    is_test_mode: boolean;
-    has_webhook: boolean;
     is_active: boolean;
 };
 
@@ -149,11 +147,6 @@ function executeDelete() {
                         <th
                             class="px-5 py-3.5 text-left text-[11px] font-semibold tracking-widest text-muted-foreground uppercase"
                         >
-                            Mode
-                        </th>
-                        <th
-                            class="px-5 py-3.5 text-left text-[11px] font-semibold tracking-widest text-muted-foreground uppercase"
-                        >
                             Status
                         </th>
                         <th
@@ -181,11 +174,6 @@ function executeDelete() {
                             class="px-5 py-3.5 font-mono text-xs text-muted-foreground"
                         >
                             {{ account.prefix ?? '—' }}
-                        </td>
-                        <td class="px-5 py-3.5">
-                            <span v-if="account.is_test_mode" class="font-medium text-amber-600 dark:text-amber-400">Test</span>
-                            <span v-else>Real</span>
-                            <span v-if="!account.has_webhook" class="block text-xs text-muted-foreground">No webhook yet</span>
                         </td>
                         <td class="px-5 py-3.5">
                             <div
@@ -252,7 +240,7 @@ function executeDelete() {
 
                     <tr v-if="ziinaAccounts.length === 0">
                         <td
-                            colspan="6"
+                            colspan="5"
                             class="px-5 py-16 text-center text-sm text-muted-foreground"
                         >
                             No Ziina accounts yet. Add an account to enable

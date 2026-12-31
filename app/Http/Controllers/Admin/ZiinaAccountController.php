@@ -7,7 +7,10 @@ use App\Http\Requests\Admin\StoreZiinaAccountRequest;
 use App\Http\Requests\Admin\UpdateZiinaAccountRequest;
 use App\Models\Payment;
 use App\Models\ZiinaAccount;
+use App\Services\Ziina\ZiinaClient;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -70,6 +73,36 @@ class ZiinaAccountController extends Controller
         $ziinaAccount->save();
 
         return redirect()->route('admin.ziina-accounts.index')->with('success', 'Ziina account updated.');
+    }
+
+    public function testKeyConnection(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['api_key' => ['required', 'string', 'max:512']]);
+
+        return $this->connectionResult($data['api_key']);
+    }
+
+    public function testStoredConnection(ZiinaAccount $ziinaAccount): RedirectResponse
+    {
+        return $this->connectionResult($ziinaAccount->api_key);
+    }
+
+    /** One read only Ziina call with a per account client. Ziina's reply text is never shown. */
+    private function connectionResult(string $apiKey): RedirectResponse
+    {
+        try {
+            $status = app()->make(ZiinaClient::class, ['apiKey' => $apiKey])->ping();
+        } catch (ConnectionException) {
+            return back()->withErrors(['ziina_api' => 'Could not connect to Ziina. Check your network and try again.']);
+        }
+
+        $error = match (true) {
+            $status >= 200 && $status < 300 => null,
+            $status === 401, $status === 403 => 'Ziina refused this API key.',
+            default => "Ziina could not be checked (HTTP {$status}). Try again later.",
+        };
+
+        return $error === null ? back() : back()->withErrors(['ziina_api' => $error]);
     }
 
     public function deactivate(ZiinaAccount $ziinaAccount): RedirectResponse

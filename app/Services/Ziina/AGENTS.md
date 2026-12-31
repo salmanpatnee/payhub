@@ -37,6 +37,7 @@ php artisan test --filter=Ziina
 
 - `expired_failed` is PayHub's own mark, not a Ziina status. It is set only when a successful lookup still says `failed` at least `services.ziina.failed_close_minutes` after expiry. A failed lookup must never set it.
 - Not proven yet (check on staging before live): that an expired `failed` link cannot be paid, the real webhook body, the GBP minimum, and a decline card.
+- `GET /account` takes OAuth tokens only and answers an API key with 401. The key check looks up a payment that cannot exist and expects `PAYMENT_INTENT_NOT_FOUND`.
 - A Ziina account has only one webhook address, so a second site sharing the key relies on the poll and the sweep.
 
 ## Related specs

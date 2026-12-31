@@ -312,6 +312,16 @@ Route::middleware(['auth', 'verified', 'role:admin'])
             [KurvAccountController::class, 'testStoredConnection']
         )->name('kurv-accounts.test-stored-connection');
 
+        Route::post(
+            'ziina-accounts/test-connection',
+            [ZiinaAccountController::class, 'testKeyConnection']
+        )->name('ziina-accounts.test-connection');
+
+        Route::post(
+            'ziina-accounts/{ziina_account}/test-connection',
+            [ZiinaAccountController::class, 'testStoredConnection']
+        )->name('ziina-accounts.test-stored-connection');
+
         Route::resource('ziina-accounts', ZiinaAccountController::class)
             ->except(['show']);
 
